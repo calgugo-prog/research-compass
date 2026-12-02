@@ -203,7 +203,8 @@ const okImg=s=>typeof s==="string"&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z
 const appPic=sz=>okImg(RC.ICON)?`<img src="${RC.ICON}" alt="" width="${sz}" height="${sz}" style="width:${sz}px;height:${sz}px;border-radius:${Math.round(sz*.23)}px;flex:none">`:`<span style="width:${sz}px;height:${sz}px;flex:none;display:grid;place-items:center">${logo().replace("<svg",`<svg width="${sz}" height="${sz}"`)}</span>`;
 const DEV=()=>{const u=navigator.userAgent||"";if(/iPhone|iPad|iPod/i.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1))return"ios";if(/Android/i.test(u))return"android";return"desktop"};
 const onPhone=()=>DEV()!=="desktop";
-const SITE="https://calgugo-prog.github.io/research-compass/",SITE_LIVE=false;
+const noCloud=()=>!window.claude;
+const SITE="https://calgugo-prog.github.io/research-compass/",SITE_LIVE=true;
 const appLink=()=>PWA.on||SITE_LIVE?SITE:/^https:\/\/claude\.ai\/artifact\/[A-Za-z0-9_-]+$/.test(APP_URL)?APP_URL:"";
 /* ---- PWA (solo en la versión web con manifest) ---- */
 const PWA={on:false,ev:null,inst:false};
@@ -553,7 +554,7 @@ VIEWS.inicio=function(){
  const soon=up.find(s=>s.at-now<60*60e3);
  const al=soon?`<div class="alert" role="status">${ic("cal")}<div><b>${Math.round((soon.at-now)/60e3)<=0?esc(x("Sesión en curso","Session in progress")):esc(x("Tu sesión empieza en ","Your session starts in "))+(Math.round((soon.at-now)/60e3)<=0?"":Math.round((soon.at-now)/60e3)+" min")}</b><div class="small">${esc(soon.who)} · ${esc(sTipo(soon))} · ${esc(soon.time)}</div></div></div>`:"";
  const qa=[["research","research",["Nuevo research","New research"]],["brief","mic",["Brief por voz","Voice brief"]],["sondeos","poll",["Sondeo","Poll"]],["encuestas","survey",["Encuesta","Survey"]],["analisis","analysis",["Analizar","Analyze"]],["reclutar","cal",["Agendar","Schedule"]],["muestra","pie",["Muestra","Sample"]]];
- const survey=!S.survey?`<section class="card stack" aria-labelledby="svh"><div class="row sp"><h2 id="svh">${esc(x("Cuéntanos de ti","Tell us about you"))}</h2><span class="tag">${esc(x("Solo una vez","Just once"))}</span></div>
+ const survey=!S.survey&&!noCloud()?`<section class="card stack" aria-labelledby="svh"><div class="row sp"><h2 id="svh">${esc(x("Cuéntanos de ti","Tell us about you"))}</h2><span class="tag">${esc(x("Solo una vez","Just once"))}</span></div>
  <p class="muted small">${esc(x("Tres preguntas para mejorar la app. Solo las ve el equipo de la app y usamos rangos generales.","Three questions to improve the app. Only the app team sees them, and we use broad ranges."))}</p>
  <form id="svy" class="grid2"><label>${esc(x("¿Qué edad tienes?","How old are you?"))}<select id="sv-age" required><option value="">${esc(x("Elige un rango","Pick a range"))}</option>${["18–24","25–34","35–44","45–54","55+"].map(v=>`<option>${v}</option>`).join("")}</select></label>
  <label>${esc(x("¿Cuál es tu trabajo actual?","What's your current job?"))}<select id="sv-job" required><option value="">${esc(x("Elige","Choose"))}</option>${[["uxr","UX Researcher"],["rops","ResearchOps"],["des",x("Diseño (UX/UI/producto)","Design (UX/UI/product)")],["pm",x("Product Manager / PO","Product Manager / PO")],["dev",x("Desarrollo","Engineering")],["mkt",x("Marketing o CX","Marketing or CX")],["stu",x("Estudiante","Student")],["oth",x("Otro","Other")]].map(o=>`<option value="${o[0]}">${esc(o[1])}</option>`).join("")}</select></label>
@@ -1237,10 +1238,10 @@ VIEWS.feedback=function(){
  `<div class="cols"><section class="card stack l"><div class="q"><b>${esc(x("Tipo","Type"))}</b>${chips("fb.t",[["idea",["Idea","Idea"]],["bug",["Algo falla","Something's broken"]],["love",["Me encanta","I love it"]],["otro",["Otro","Other"]]],f.t)}</div>
  <div class="q"><b>${esc(x("¿Qué tan útil te parece la app?","How useful is the app?"))}</b><div class="scale" style="--n:5">${[1,2,3,4,5].map(v=>`<button type="button" data-act="fbr" data-v="${v}" aria-pressed="${f.r===v}">${v}</button>`).join("")}</div><div class="row sp xs muted"><span>${esc(x("Nada útil","Not useful"))}</span><span>${esc(x("Muy útil","Very useful"))}</span></div></div>
  <label>${esc(x("Tu mensaje","Your message"))}<textarea id="fb-m" maxlength="1500" data-fb="m" placeholder="${esc(x("Cuéntanos qué pasó o qué te gustaría.","Tell us what happened or what you'd like."))}">${esc(f.m)}</textarea></label>
- <label class="row nw" style="font-weight:500"><input type="checkbox" id="fb-c" data-fb="c"${f.c?" checked":""}> ${esc(x("Pueden contactarme sobre esto","You can contact me about this"))}</label>
- ${f.c?`<label>${esc(x("Correo para contactarte (opcional)","Email to contact you (optional)"))}<input type="email" id="fb-e" maxlength="120" data-fb="e" value="${esc(f.e)}" autocomplete="email"></label>`:""}
- <p class="xs muted">${esc(x("No incluyas datos sensibles. Tu mensaje llega de forma privada al dueño de la app; nadie más lo ve.","Don't include sensitive data. Your message goes privately to the app owner; nobody else sees it."))}</p>
- <button class="btn pri" data-act="fbsend">${esc(x("Enviar feedback","Send feedback"))}</button><div id="fbout" aria-live="polite"></div></section>
+ ${noCloud()?"":`<label class="row nw" style="font-weight:500"><input type="checkbox" id="fb-c" data-fb="c"${f.c?" checked":""}> ${esc(x("Pueden contactarme sobre esto","You can contact me about this"))}</label>`}
+ ${!noCloud()&&f.c?`<label>${esc(x("Correo para contactarte (opcional)","Email to contact you (optional)"))}<input type="email" id="fb-e" maxlength="120" data-fb="e" value="${esc(f.e)}" autocomplete="email"></label>`:""}
+ <p class="xs muted">${esc(noCloud()?x("No incluyas datos sensibles. Al tocar el botón copiamos tu mensaje y abrimos el LinkedIn de "+author()+" para que se lo envíes por mensaje privado.","Don't include sensitive data. When you tap the button we copy your message and open "+author()+"'s LinkedIn so you can send it as a private message."):x("No incluyas datos sensibles. Tu mensaje llega de forma privada al dueño de la app; nadie más lo ve.","Don't include sensitive data. Your message goes privately to the app owner; nobody else sees it."))}</p>
+ <button class="btn pri" data-act="fbsend">${esc(noCloud()?x("Enviar por LinkedIn","Send via LinkedIn"):x("Enviar feedback","Send feedback"))}</button><div id="fbout" aria-live="polite"></div></section>
  <section class="g g-sun stack"><h2>${esc(x("Gracias por ayudarnos","Thanks for helping"))}</h2><p class="gm">${esc(x("Cada mensaje se revisa. Si dejas tu correo, podríamos invitarte a probar nuevas funciones.","Every message gets reviewed. If you leave your email, we may invite you to try new features."))}</p></section></div>`;
 };
 let FB={t:"idea",r:0,m:"",c:false,e:""};
@@ -1254,6 +1255,13 @@ async function sendFeedback(){
  if(CL.db&&CL.uid){try{const ref=CL.db.doc("feedback/"+CL.uid);const s=await ref.get();const d=s.exists?s.data():{};const items=(Array.isArray(d.items)?d.items:[]).slice(-19);items.push(item);
    const body={items};if(d.profile&&typeof d.profile==="object")body.profile=d.profile;await ref.set(body);
    S.fb.n++;save();FB={t:"idea",r:0,m:"",c:false,e:""};render();toast(x("¡Gracias! Recibimos tu feedback","Thanks! We got your feedback"));return}catch(e){}}
+ if(noCloud()){const tl={idea:["Idea","Idea"],bug:["Algo falla","Something's broken"],love:["Me encanta","I love it"],otro:["Otro","Other"]}[item.t];
+  const txt="Research Compass · "+L(tl)+(item.r?" · "+item.r+"/5":"")+"\n\n"+m;
+  try{navigator.clipboard.writeText(txt).catch(()=>{})}catch(e){}
+  S.fb.n++;save();
+  if(out)out.innerHTML=`<div class="ok"><span>${esc(x("¡Gracias! Ya copiamos tu mensaje. Abre el LinkedIn de "+author()+", toca Enviar mensaje y pégalo.","Thanks! We copied your message. Open "+author()+"'s LinkedIn, tap Message and paste it."))}</span></div><div class="row">${liLink("btn pri",esc(x("Abrir LinkedIn","Open LinkedIn"))+" ↗")}<button class="btn sm" data-act="fbcopy">${esc(x("Copiar de nuevo","Copy again"))}</button></div>`;
+  try{const w=window.open(RC.AUTHOR.url,"_blank","noopener,noreferrer");if(w)w.opener=null}catch(e){}
+  return}
  if(out)out.innerHTML=FBURL?`<div class="ok"><span>${esc(x("Desde esta vista no podemos enviarlo directo. Usa el formulario del equipo:","We can't send it directly from this view. Use the team's form:"))} <a href="${esc(FBURL)}" target="_blank" rel="noopener noreferrer">${esc(x("Abrir formulario","Open form"))} ↗</a></span></div>`:`<div class="warn"><span>${esc(x("Desde esta vista no podemos enviarlo (necesitas acceso de colaborador). Copia tu mensaje y compártelo con quien te dio acceso a la app.","We can't send it from this view (contributor access needed). Copy your message and share it with whoever gave you access to the app."))}</span></div><button class="btn sm" data-act="fbcopy">${esc(x("Copiar mensaje","Copy message"))}</button>`;
 }
 async function sendProfile(){if(!CL.db||!CL.uid||!S.survey||S.survey.skipped)return;try{const ref=CL.db.doc("feedback/"+CL.uid);const s=await ref.get();const d=s.exists?s.data():{};await ref.set({items:Array.isArray(d.items)?d.items.slice(-20):[],profile:{age:cut(S.survey.age,10),job:cut(S.survey.job,10),contact:S.survey.contact==="si",at:S.survey.at}})}catch(e){}}
