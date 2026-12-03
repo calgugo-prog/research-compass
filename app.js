@@ -840,8 +840,8 @@ function leadText(L){
 const formOn=()=>/^[0-9a-f-]{20,60}$/i.test(RC.FORM_KEY||"");
 async function sendForm(subject,fields){
  const k=RC.FORM_KEY;if(!formOn())return "nokey";
- const body={access_key:k,subject:cut(subject,120),from_name:"Research Compass",botcheck:""};
- for(const[a,b]of Object.entries(fields))if(SAFEK.test(a))body[a]=cut(String(b==null?"":b),2000);
+ const body={access_key:k,subject:cut(String(subject).replace(/[\r\n\t]+/g," "),120),from_name:"Research Compass",botcheck:""};
+ for(const[a,b]of Object.entries(fields))if(SAFEK.test(a)&&!(a in body))body[a]=cut(String(b==null?"":b),a==="message"?4000:300).replace(a==="message"?/\r/g:/[\r\n\t]+/g,a==="message"?"":" ");
  try{const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),12000);
   const r=await fetch("https://api.web3forms.com/submit",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify(body),signal:ctl.signal,referrerPolicy:"no-referrer",credentials:"omit"});clearTimeout(t);
   const j=await r.json().catch(()=>({}));return r.ok&&j&&j.success?"ok":"fail"}catch(e){return "fail"}

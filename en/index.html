@@ -239,7 +239,7 @@ ol.steps{margin:6px 0 0;padding-left:22px;display:grid;gap:6px}
 .onb .hd{display:flex;justify-content:space-between;align-items:center;padding:14px max(18px,5vw)}
 .slides{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
 .slides::-webkit-scrollbar{display:none}
-.slide{flex:0 0 100%;scroll-snap-align:start;display:grid;align-content:center;gap:24px;padding:8px max(18px,6vw) 18px;overflow-y:auto}
+.slide{flex:0 0 100%;scroll-snap-align:start;display:flex;flex-direction:column;justify-content:center;justify-content:safe center;gap:24px;padding:8px max(18px,6vw) 18px;overflow-y:auto}
 .slide .art{border-radius:28px;min-height:min(300px,38vh);display:grid;place-items:center;padding:20px;max-width:600px;width:100%;margin:0 auto}
 .slide .txt{max-width:600px;margin:0 auto;width:100%;display:grid;gap:12px}
 .slide .txt p{color:var(--mute);font-size:17px}
@@ -365,7 +365,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
 details.edu>summary>span:first-child{width:36px;height:36px;border-radius:12px;background:var(--uvaf);color:var(--uvaT);display:grid;place-items:center;flex:none}
 
 .slide:first-child .art{min-height:0;padding:12px}
-.slide:first-child .art svg{max-height:min(230px,26vh);width:auto;max-width:100%;display:block;margin:0 auto}
+.slide>*{flex-shrink:0}@media (max-height:700px) and (max-width:719px){.slide:first-child .art{display:none}}.slide:first-child{gap:18px}.slide:first-child .art svg{height:min(140px,14vh);max-height:none;width:auto;max-width:100%;display:block;margin:0 auto}@media (min-width:720px) and (min-height:700px){.slide:first-child .art svg{height:min(230px,24vh)}}
 @media(max-width:600px){.ofstrip{display:grid;grid-template-columns:auto minmax(0,1fr)}.ofstrip .btn{grid-column:1/-1;width:100%}}
 .g-offer .btn.pri{background:var(--sun);color:#000;border-color:var(--sun)}
 
@@ -398,7 +398,7 @@ details.edu>summary>span:first-child{width:36px;height:36px;border-radius:12px;b
 .sf .focusmv{animation:sfFoc 3s steps(1) .6s infinite}
 @keyframes sfFoc{0%{transform:translateY(0)}33%{transform:translateY(40px)}66%{transform:translateY(80px)}}
 @media (prefers-reduced-motion:reduce){.sf *{animation:none!important}.sf .drw{stroke-dashoffset:0}}
-</style>
+[hidden]{display:none!important}</style>
 </head>
 <body>
 <div class="app" id="app">
