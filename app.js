@@ -21,7 +21,7 @@ const fmt=v=>(+v||0).toLocaleString(lang()==="en"?"en-US":"es-MX");
 /* ---- estado ---- */
 const DEF=()=>({v:2,lang:document.documentElement.getAttribute("data-deflang")==="en"?"en":"es",name:"",goal:"",goalTxt:"",onb:0,ckHide:0,ck:{},sub:{},survey:null,
  r:{stage:"",a:{},f:{}},brief:{},cost:{reg:"latam",sen:"mid",rate:35,part:8,hrs:1,inc:30,tools:100},
- m:{a:{},N:10000,cl:95,me:5,p:50,rr:20},rec:{a:{}},sessions:[],calendly:"",polls:[],sv:{a:{}},ans:[],recent:[],fb:{day:"",n:0},seed:0,sec:{ai:true,red:true}});
+ m:{a:{},N:10000,cl:95,me:5,p:50,rr:20},rec:{a:{}},sessions:[],calendly:"",polls:[],sv:{a:{}},ans:[],recent:[],fb:{day:"",n:0},seed:0,sec:{ai:true,red:true},prof:{path:"",lvl:""},lead:{},ld:{day:"",n:0}});
 const SAFEK=/^(?!__proto__$|constructor$|prototype$)[A-Za-z0-9_-]{1,40}$/;
 function cleanFlat(o,max=4000){const r={};if(!o||typeof o!=="object"||Array.isArray(o))return r;for(const k of Object.keys(o)){if(!SAFEK.test(k))continue;const v=o[k];if(typeof v==="string")r[k]=cut(v,max);else if(typeof v==="number"&&Number.isFinite(v))r[k]=v;else if(typeof v==="boolean")r[k]=v}return r}
 function sanitize(src){
@@ -41,6 +41,7 @@ function sanitize(src){
  if(Array.isArray(src.ans))d.ans=src.ans.slice(0,50).map(a=>cleanFlat(a,120)).filter(a=>/^[a-z0-9]{8}$/.test(a.id||""));
  if(Array.isArray(src.recent))d.recent=src.recent.filter(x=>typeof x==="string").slice(0,6).map(x=>cut(x,60));
  if(src.fb)d.fb=cleanFlat(src.fb,20);
+ if(src.prof)d.prof=Object.assign(d.prof,cleanFlat(src.prof,10));if(src.lead)d.lead=cleanFlat(src.lead,1500);if(src.ld)d.ld=cleanFlat(src.ld,20);
  if(typeof src.ts==="number")d.ts=src.ts;
  if(src.sec&&typeof src.sec==="object"){if(typeof src.sec.ai==="boolean")d.sec.ai=src.sec.ai;if(typeof src.sec.red==="boolean")d.sec.red=src.sec.red}
  return whitelist(d);
@@ -56,6 +57,11 @@ function whitelist(d){
  keepIn(d.rec.a,OPTS(RC.RECQ));keepIn(d.sv.a,OPTS(RC.SVQ));
  const D=DEF();if(![80,85,90,95,99].includes(d.m.cl))d.m.cl=95;["N","me","p","rr"].forEach(k=>{if(typeof d.m[k]!=="number")d.m[k]=D.m[k]});
  if(!["nam","eu","oce","eue","latam","apac","mea"].includes(d.cost.reg))d.cost.reg="latam";if(!["jr","mid","sr"].includes(d.cost.sen))d.cost.sen="mid";["rate","part","hrs","inc","tools"].forEach(k=>{if(typeof d.cost[k]!=="number")d.cost[k]=D.cost[k]});
+ if(!["","need","do"].includes(d.prof.path))d.prof.path="";if(!["","new","mid","sr"].includes(d.prof.lvl))d.prof.lvl="";
+ {const LK=["need","prob","dec","users","data","when","budget","name","co","role","email","phone","ok"],L=d.lead;for(const k of Object.keys(L))if(!LK.includes(k))delete L[k];
+  if(L.need&&![...RC.NEEDS.map(n=>n.id),"otro"].includes(L.need))delete L.need;["when","budget","role"].forEach(k=>{if(L[k]&&!RC.LEADQ[k].some(o=>o[0]===L[k]))delete L[k]});
+  if(L.data)L.data=String(L.data).split(",").filter(v=>RC.LEADQ.data.some(o=>o[0]===v)).join(",");if(L.ok!=="1")delete L.ok;
+  ["prob","dec","users"].forEach(k=>{if(L[k])L[k]=cut(L[k],1200)});["name","co","email","phone"].forEach(k=>{if(L[k])L[k]=cut(String(L[k]).replace(/[\r\n<>]/g,""),120)})}
  d.sessions.forEach(s=>{s.dur=clampN(s.dur,10,240);if(s.tk&&!["int","ut","coc","cam","dia"].includes(s.tk))delete s.tk});
  return d}
 function cleanPoll(p){if(!p||typeof p!=="object"||!/^[a-z0-9]{8}$/.test(p.id||""))return null;
@@ -167,7 +173,7 @@ async function initCloud(){
 function toast(m){const t=$("#toast");if(!t)return;t.textContent=m;t.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("on"),2600)}
 function copy(txt,msg){try{navigator.clipboard.writeText(txt).then(()=>toast(msg||x("Copiado","Copied")),()=>toast(x("No se pudo copiar","Couldn't copy")))}catch(e){toast(x("No se pudo copiar","Couldn't copy"))}}
 async function download(name,data,mime){
- if(!CAP.dl){copy(data,x("Descarga no disponible aquí: lo copié al portapapeles","Download unavailable here: copied to clipboard"));return}
+ if(!CAP.dl){if(noCloud()){try{const u=URL.createObjectURL(new Blob([data],{type:mime}));const a=document.createElement("a");a.href=u;a.download=name;a.rel="noopener";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);toast(x("Archivo listo","File ready"));return}catch(e){}}copy(data,x("Descarga no disponible aquí: lo copié al portapapeles","Download unavailable here: copied to clipboard"));return}
  try{await CAP.dl.save({filename:name,data:new Blob([data],{type:mime})});toast(x("Archivo listo","File ready"))}catch(e){toast(x("Descarga cancelada","Download cancelled"))}
 }
 const csvCell=v=>{let s=String(v??"");if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
@@ -204,6 +210,9 @@ const appPic=sz=>okImg(RC.ICON)?`<img src="${RC.ICON}" alt="" width="${sz}" heig
 const DEV=()=>{const u=navigator.userAgent||"";if(/iPhone|iPad|iPod/i.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1))return"ios";if(/Android/i.test(u))return"android";return"desktop"};
 const onPhone=()=>DEV()!=="desktop";
 const noCloud=()=>!window.claude;
+const lvlKnown=()=>["mid","sr"].includes(S.prof.lvl);
+const showEdu=()=>S.prof.path==="need"||!lvlKnown();
+const needById=id=>RC.NEEDS.find(n=>n.id===id);
 const SITE="https://calgugo-prog.github.io/research-compass/",SITE_LIVE=true;
 const appLink=()=>PWA.on||SITE_LIVE?SITE:/^https:\/\/claude\.ai\/artifact\/[A-Za-z0-9_-]+$/.test(APP_URL)?APP_URL:"";
 /* ---- PWA (solo en la versión web con manifest) ---- */
@@ -290,7 +299,14 @@ link:'<path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-
 book:'<path d="M12 6c-2-2-5-2-8-1v14c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1zM12 6v14"/>',
 dl:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
 share:'<path d="M12 3v12M8 7l4-4 4 4"/><path d="M7 10H5v11h14V10h-2"/>',dots:'<circle cx="12" cy="5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="19" r="1.2"/>',
-phone:'<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',laptop:'<rect x="4.5" y="5" width="15" height="10.5" rx="1.5"/><path d="M2 19h20"/>'};
+phone:'<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',laptop:'<rect x="4.5" y="5" width="15" height="10.5" rx="1.5"/><path d="M2 19h20"/>',
+case:'<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M8.5 7V5.5A2 2 0 0 1 10.5 3.5h3a2 2 0 0 1 2 2V7M3 12.5h18"/>',
+clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/>',
+exit:'<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h10"/>',
+bulb:'<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>',
+trend:'<path d="M3 17l6-6 4 4 7-8"/><path d="M15 7h5v5"/>',
+scale:'<path d="M12 3v18M5 21h14M6 7h12M6 7l-3 7a3 3 0 0 0 6 0zM18 7l-3 7a3 3 0 0 0 6 0z"/>',
+gift:'<rect x="3" y="8" width="18" height="5" rx="1"/><path d="M5 13v7h14v-7M12 8v12M12 8S10.5 3.5 8 4.5 9.5 8 12 8zM12 8s1.5-4.5 4-3.5S14.5 8 12 8z"/>'};
 const ic=(n,s=22,c="")=>`<svg class="${c}" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]||""}</svg>`;
 
 /* ---- pato realista en tres etapas ---- */
@@ -428,7 +444,7 @@ function applyScene(svg,st,instant){
 
 /* ===== 02 · shell: router, navegación, hoja modal, buscador ===== */
 const TABS=[["inicio","home",["Inicio","Home"]],["research","research",["Research","Research"]],["encuestas","survey",["Encuestas","Surveys"]],["analisis","analysis",["Análisis","Analysis"]],["biblioteca","lib",["Biblioteca","Library"]]];
-const TABOF={inicio:"inicio",research:"research",brief:"research",muestra:"research",reclutar:"research",sondeos:"encuestas",encuestas:"encuestas",analisis:"analisis",biblioteca:"biblioteca",intro:"biblioteca"};
+const TABOF={inicio:"inicio",research:"research",brief:"research",muestra:"research",reclutar:"research",sondeos:"encuestas",encuestas:"encuestas",analisis:"analisis",biblioteca:"biblioteca",intro:"biblioteca",necesito:"inicio",propuesta:"inicio"};
 const HUBS={research:[["research",["Iniciar","Start"]],["brief",["Brief","Brief"]],["muestra",["Muestra","Sample"]],["reclutar",["Reclutar","Recruit"]]],encuestas:[["sondeos",["Sondeos rápidos","Quick polls"]],["encuestas",["Encuestas estándar","Standard surveys"]]]};
 const VIEWS={};
 function route(){const h=location.hash.slice(1);if(/^sondeo-[0-9a-f]{2,400}-[a-z0-9]{8}$/.test(h))return h;return Object.hasOwn(VIEWS,h)?h:"inicio"}
@@ -477,7 +493,7 @@ const sheetTop=(t,sub)=>`<div class="row sp nw" style="align-items:flex-start;ma
 let SIDX=null;
 function sIndex(){
  if(SIDX)return SIDX;const I=[];
- const sec=[["research",["Iniciar un research","Start a research"],"duck pato etapa stage metodos methods"],["brief",["Brief y propuesta","Brief and proposal"],"brief stakeholder propuesta proposal costos costs grabar record"],["muestra",["Calculadora de muestra","Sample calculator"],"muestra sample size tamaño confianza margen"],["reclutar",["Reclutamiento y agenda","Recruiting and schedule"],"reclutar recruit agenda calendly calendario sesion screener moderador"],["sondeos",["Sondeos rápidos","Quick polls"],"sondeo poll pulso rapida"],["encuestas",["Encuestas estándar","Standard surveys"],"nps csat ces sus seq kano tars pmf encuesta survey"],["analisis",["Análisis de hallazgos","Findings analysis"],"analisis transcripcion transcript insight hallazgo finding affinity"],["biblioteca",["Biblioteca","Library"],"teorias principios herramientas lecturas metodos"],["intro",["Qué es UX research","What UX research is"],"intro aprender learn mitos myths insight"],["feedback",["Enviar feedback","Send feedback"],"feedback sugerencia idea problema"],["ajustes",["Privacidad y ajustes","Privacy and settings"],"privacidad privacy datos data borrar delete exportar idioma language conexiones connections"],["seguridad",["Controles de seguridad","Security controls"],"seguridad security proteccion protected privacidad ia ai datos"],["acerca",["Quién hizo la app","Who made the app"],"autor author creador creator linkedin contacto contact dudas"]];
+ const sec=[["necesito",["Necesito una investigación","I need research done"],"necesito negocio business lider leader product owner po emprendedor founder gerente manager reto challenge abandono adopcion validar idea evidencia"],["propuesta",["Pedir propuesta de investigación (24 h)","Request a research proposal (24 h)"],"propuesta proposal brief lite contratar hire cotizar quote 24 horas hours"],["research",["Iniciar un research","Start a research"],"duck pato etapa stage metodos methods"],["brief",["Brief y propuesta","Brief and proposal"],"brief stakeholder propuesta proposal costos costs grabar record"],["muestra",["Calculadora de muestra","Sample calculator"],"muestra sample size tamaño confianza margen"],["reclutar",["Reclutamiento y agenda","Recruiting and schedule"],"reclutar recruit agenda calendly calendario sesion screener moderador"],["sondeos",["Sondeos rápidos","Quick polls"],"sondeo poll pulso rapida"],["encuestas",["Encuestas estándar","Standard surveys"],"nps csat ces sus seq kano tars pmf encuesta survey"],["analisis",["Análisis de hallazgos","Findings analysis"],"analisis transcripcion transcript insight hallazgo finding affinity"],["biblioteca",["Biblioteca","Library"],"teorias principios herramientas lecturas metodos"],["intro",["Qué es UX research","What UX research is"],"intro aprender learn mitos myths insight"],["feedback",["Enviar feedback","Send feedback"],"feedback sugerencia idea problema"],["ajustes",["Privacidad y ajustes","Privacy and settings"],"privacidad privacy datos data borrar delete exportar idioma language conexiones connections"],["seguridad",["Controles de seguridad","Security controls"],"seguridad security proteccion protected privacidad ia ai datos"],["acerca",["Quién hizo la app","Who made the app"],"autor author creador creator linkedin contacto contact dudas"]];
  sec.forEach(([r,n,k])=>I.push({t:L(n),s:x("Sección","Section"),k,go:{r}}));
  RC.M.forEach(m=>I.push({t:L(m.n),s:x("Método · ","Method · ")+(m.k==="q"?x("cuali","qual"):m.k==="n"?x("cuanti","quant"):x("mixto","mixed")),k:L(m.d)+" "+m.t.join(" "),go:{m:m.id}}));
  Object.entries(RC.SV).forEach(([id,v])=>I.push({t:v.n+" · "+L(v.full),s:x("Encuesta estándar","Standard survey"),k:L(v.what),go:{r:"encuestas",sv:id}}));
@@ -532,7 +548,7 @@ const SESST={int:["Entrevista","Interview"],ut:["Test de usabilidad","Usability 
 const sTipo=s=>s.tk&&SESST[s.tk]?L(SESST[s.tk]):s.tipo;
 const sessRow=(s,acts)=>`<div class="li"><span class="tm">${esc(s.time)}</span><span class="bd"><b>${esc(s.who)}</b><br><span class="xs muted">${esc(dayLbl(s.at))} · ${esc(sTipo(s))} · ${+s.dur||45} min${s.ej?" · "+esc(x("ejemplo","sample")):""}</span></span>${s.link&&isHttps(s.link)?`<a class="btn sm" href="${esc(s.link)}" target="_blank" rel="noopener noreferrer">${esc(x("Unirse","Join"))}</a>`:""}${acts||""}</div>`;
 function tick(){const c=$("#clk");if(!c)return;const d=new Date();c.textContent=pad(d.getHours())+":"+pad(d.getMinutes());const t=$("#dt");if(t)t.textContent=d.toLocaleDateString(lang()==="en"?"en-US":"es-MX",{weekday:"long",day:"numeric",month:"long"})}
-const isResearcher=()=>S.survey&&["uxr","rops"].includes(S.survey.job);
+const isResearcher=()=>lvlKnown()||!!(S.survey&&["uxr","rops"].includes(S.survey.job));
 
 /* ---- checklist personalizado ---- */
 function checklist(){
@@ -553,7 +569,7 @@ VIEWS.inicio=function(){
  const up=upcoming(),now=new Date(),rec=recommend();
  const soon=up.find(s=>s.at-now<60*60e3);
  const al=soon?`<div class="alert" role="status">${ic("cal")}<div><b>${Math.round((soon.at-now)/60e3)<=0?esc(x("Sesión en curso","Session in progress")):esc(x("Tu sesión empieza en ","Your session starts in "))+(Math.round((soon.at-now)/60e3)<=0?"":Math.round((soon.at-now)/60e3)+" min")}</b><div class="small">${esc(soon.who)} · ${esc(sTipo(soon))} · ${esc(soon.time)}</div></div></div>`:"";
- const qa=[["research","research",["Nuevo research","New research"]],["brief","mic",["Brief por voz","Voice brief"]],["sondeos","poll",["Sondeo","Poll"]],["encuestas","survey",["Encuesta","Survey"]],["analisis","analysis",["Analizar","Analyze"]],["reclutar","cal",["Agendar","Schedule"]],["muestra","pie",["Muestra","Sample"]]];
+ const qa=[...(S.prof.path==="need"?[["necesito","case",["Mi reto","My challenge"]]]:[]),["research","research",["Nuevo research","New research"]],["brief","mic",["Brief por voz","Voice brief"]],["sondeos","poll",["Sondeo","Poll"]],["encuestas","survey",["Encuesta","Survey"]],["analisis","analysis",["Analizar","Analyze"]],["reclutar","cal",["Agendar","Schedule"]],["muestra","pie",["Muestra","Sample"]]];
  const survey=!S.survey&&!noCloud()?`<section class="card stack" aria-labelledby="svh"><div class="row sp"><h2 id="svh">${esc(x("Cuéntanos de ti","Tell us about you"))}</h2><span class="tag">${esc(x("Solo una vez","Just once"))}</span></div>
  <p class="muted small">${esc(x("Tres preguntas para mejorar la app. Solo las ve el equipo de la app y usamos rangos generales.","Three questions to improve the app. Only the app team sees them, and we use broad ranges."))}</p>
  <form id="svy" class="grid2"><label>${esc(x("¿Qué edad tienes?","How old are you?"))}<select id="sv-age" required><option value="">${esc(x("Elige un rango","Pick a range"))}</option>${["18–24","25–34","35–44","45–54","55+"].map(v=>`<option>${v}</option>`).join("")}</select></label>
@@ -566,17 +582,19 @@ VIEWS.inicio=function(){
    <h2 style="font-size:28px">${esc(x("Tu research activo","Your active research"))}</h2>
    <div class="row">${[...rec.q,...rec.n].map(m=>`<button class="tag tagw" style="border:0;cursor:pointer;min-height:32px" data-act="method" data-v="${m.id}">${esc(L(m.n))}</button>`).join("")}</div>
    <div class="row"><a class="btn" href="#brief">${esc(x("Armar propuesta","Build proposal"))} ${ic("arrow",18)}</a><a class="btn ow" href="#research">${esc(x("Ajustar","Adjust"))}</a></div></section>`
- :`<section class="g g-ink stack"><span class="kicker" style="color:#bbb">${esc(x("Empieza aquí","Start here"))}</span><h2 style="font-size:28px">${esc(x("En 3 preguntas te decimos qué research hacer","In 3 questions we tell you which research to run"))}</h2><p class="gm">${esc(x("Elige la etapa del producto, responde y recibe métodos cuali y cuanti con su paso a paso.","Pick the product stage, answer and get qual and quant methods with step-by-step guides."))}</p><div><a class="btn" href="#research">${esc(x("Empezar","Start"))} ${ic("arrow",18)}</a></div></section>`;
+ :`<section class="g g-vio stack"><span class="kicker" style="color:inherit;opacity:.8">${esc(x("Empieza aquí","Start here"))}</span><h2 style="font-size:28px">${esc(x("En 3 preguntas te decimos qué research hacer","In 3 questions we tell you which research to run"))}</h2><p class="gm">${esc(x("Elige la etapa del producto, responde y recibe métodos cuali y cuanti con su paso a paso.","Pick the product stage, answer and get qual and quant methods with step-by-step guides."))}</p><div><a class="btn" href="#research">${esc(x("Empezar","Start"))} ${ic("arrow",18)}</a></div></section>`;
+ const needHero=`<section class="g g-offer stack"><span class="kicker" style="color:inherit;opacity:.8">${esc(x("Para líderes, PO y emprendedores","For leaders, POs and founders"))}</span><h2 style="font-size:28px">${esc(x("Cuéntanos tu reto y te decimos cómo investigarlo","Tell us your challenge and we'll show you how to research it"))}</h2><p class="gm">${esc(x("Sin saber de métodos. Y si quieres, te enviamos una propuesta de investigación en 24 horas.","No methods knowledge needed. And if you want, we'll send you a research proposal in 24 hours."))}</p><div class="row"><a class="btn" href="#necesito">${esc(x("Ver mi reto","See my challenge"))} ${ic("arrow",18)}</a><a class="btn ow" href="#propuesta">${esc(x("Pedir propuesta","Request a proposal"))}</a></div></section>`;
+ const pick=!S.prof.path?`<section class="stack" aria-labelledby="pkh"><h2 id="pkh">${esc(x("¿Qué te trae hoy?","What brings you here today?"))}</h2>${pathPicker("home")}</section>`:"";
  const disc=[["g-sun","gold",["Reglas de oro","Golden rules"],["8 principios para moderar sin sesgo","8 principles to moderate without bias"]],["g-berry","theo",["Teorías","Theories"],[RC.TH.length+" teorías por comportamiento",RC.TH.length+" theories by behavior"]],["g-emer","pri",["Principios","Principles"],["Colecciones de principios por categoría","Principle collections by category"]],["g-ink","tools",["Herramientas","Tools"],["Compara "+RC.TOOLS.length+" herramientas de research","Compare "+RC.TOOLS.length+" research tools"]],["g-lime","intro",["Qué es UX research","What UX research is"],["Mitos, verdades y tendencias","Myths, truths and trends"]]];
  return `<section class="stack l" style="padding-top:8px">
   <div class="row sp nw" style="align-items:flex-end;gap:12px"><div style="flex:1"><h1 class="hello">${esc(x("¡Hola","Hi"))}${S.name?", "+esc(S.name):""}!</h1><p class="muted" style="font-size:18px;margin-top:6px">${esc(x("¿Qué investigamos hoy?","What are we researching today?"))}</p></div>
   <div style="text-align:right;flex:none"><div class="clock" id="clk"></div><div class="small muted" id="dt"></div></div></div>
-  <button class="sbar" data-act="search">${ic("search",22)}<span>${esc(x("¿Qué necesitas investigar?","What do you need to research?"))}</span><span class="now">${ic("spark",16)}${esc(x("Buscar","Search"))}</span></button>
+  <button class="sbar" data-act="search" aria-label="${esc(x("Buscar","Search"))}">${ic("search",22)}<span>${esc(x("Buscar métodos, encuestas, teorías…","Search methods, surveys, theories…"))}</span></button>
   <nav class="qas" aria-label="${esc(x("Accesos rápidos","Quick actions"))}">${qa.map(q=>`<a class="qa" href="#${q[0]}"><span class="ci">${ic(q[1])}</span>${esc(L(q[2]))}</a>`).join("")}</nav>
  </section>
  ${al}
  ${CAP.inst==="available"&&!S.ck.instHide?`<div class="card row nw" style="gap:14px"><span class="tile" style="width:44px;height:44px;border-radius:14px;background:var(--sunf);display:grid;place-items:center;flex:none">${ic("gear")}</span><span style="flex:1"><b>${esc(x("Instálala en tu computadora","Install it on your computer"))}</b><br><span class="small muted">${esc(x("Ventana propia y recordatorios de tus sesiones.","Its own window and reminders for your sessions."))}</span></span><button class="btn sm pri" data-act="install">${esc(x("Instalar","Install"))}</button><button class="ib" data-act="insthide" aria-label="${esc(x("Ocultar","Hide"))}">${ic("x",16)}</button></div>`:""}
- <div class="cols w"><div class="stack l">${hero}${survey}${intro}${checklist()}</div>
+ ${pick}<div class="cols w"><div class="stack l">${S.prof.path==="need"?needHero:hero}${survey}${S.prof.path==="need"?"":intro}${S.prof.path==="need"?"":checklist()}</div>
  <div class="stack l"><section class="card"><div class="row sp"><h2>${esc(x("Próximas sesiones","Upcoming sessions"))}</h2><a class="small" href="#reclutar" data-act="goagenda">${esc(x("Ver agenda","See schedule"))}</a></div>
   <div style="margin-top:6px">${up.slice(0,3).map(s=>sessRow(s)).join("")||`<p class="muted small" style="padding:10px 0">${esc(x("Sin sesiones. Agenda una en Reclutar.","No sessions. Schedule one in Recruit."))}</p>`}</div></section>
   <button class="card row nw" data-act="getapp" style="gap:14px;text-align:left;cursor:pointer;width:100%">${appPic(44)}<span style="flex:1"><b>${esc(onPhone()?x("Tenla en tu celular","Keep it on your phone"):x("Descarga la app","Download the app"))}</b><br><span class="small muted">${esc(onPhone()?x("Agrégala a tu pantalla de inicio","Add it to your home screen"):x("Instálala o úsala sin internet","Install it or use it offline"))}</span></span>${ic("chev",18)}</button>
@@ -597,15 +615,17 @@ function onboarding(){
   ["g-emer",["Presenta resultados sin fricción","Present results without friction"],["Del brief a una propuesta de una hoja y de los hallazgos a una slide clara, para que tu research se use.","From brief to a one-page proposal and from findings to a clear slide, so your research gets used."],`<div class="mini" style="display:grid;gap:10px;width:min(340px,100%)"><b style="font-family:'Inter Tight',Inter,sans-serif;font-size:18px">${esc(x("Propuesta de investigación","Research proposal"))}</b><div class="tl" style="height:20px">${["#FFE07A","#FFC629","#FF8A5B","#FF5A36","#C5F04A"].map((c,k)=>`<span style="flex:${[3,5,7,5,2][k]};background:${c}"></span>`).join("")}</div><span class="xs" style="color:#555">${esc(x("Objetivo · Métodos · Tiempos · Impacto","Goal · Methods · Timeline · Impact"))}</span></div>`]];
  const el=document.createElement("div");el.id="onb";
  el.innerHTML=`<div class="onb" role="dialog" aria-modal="true" aria-label="${esc(x("Bienvenida","Welcome"))}"><div class="hd"><span class="brand" style="margin:0">${appPic(32)}<span>Research Compass</span></span><div class="row nw"><div class="lang" role="group" aria-label="${esc(x("Idioma","Language"))}"><button data-act="lang" data-v="es" aria-pressed="${S.lang==="es"}">ES</button><button data-act="lang" data-v="en" aria-pressed="${S.lang==="en"}">EN</button></div><button class="btn sm" data-act="obdone">${esc(x("Saltar","Skip"))}</button></div></div>
- <div class="slides" id="slides">${sl.map((s,i)=>`<section class="slide" aria-label="${i+1}/3"><div class="art g ${s[0]}">${s[3]}</div><div class="txt"><h1>${esc(L(s[1]))}</h1><p>${esc(L(s[2]))}</p>${i===0?`<div class="row" style="margin-top:6px"><button class="btn pri" data-act="oblast">${esc(x("Empezar a usar","Start using it"))} ${ic("arrow",18)}</button><button class="btn" data-act="getapp">${ic(onPhone()?"phone":"dl",18)} ${esc(onPhone()?x("Guardar en mi celular","Add to my phone"):x("Descargar la app","Download the app"))}</button></div><div class="row nw" style="gap:10px;margin-top:4px">${authorPic(32)}<span class="small muted">${esc(x("Creada por","Created by"))} ${liLink("",esc(author()))}</span></div>`:""}${i===2?`<label>${esc(x("¿Cómo te llamamos?","What should we call you?"))}<input id="ob-name" maxlength="40" autocomplete="given-name" placeholder="${esc(x("Tu nombre","Your name"))}" value="${esc(S.name)}"></label>
+ <div class="slides" id="slides">${sl.map((s,i)=>`<section class="slide" aria-label="${i+1}/3"><div class="art g ${s[0]}">${s[3]}</div><div class="txt"><h1>${esc(L(s[1]))}</h1><p>${esc(L(s[2]))}</p>${i===0?`<b class="pq">${esc(x("¿Qué te trae por aquí?","What brings you here?"))}</b>${pathPicker("onb")}<div class="row sp" style="gap:10px;margin-top:2px"><span class="row nw" style="gap:10px">${authorPic(32)}<span class="small muted">${esc(x("Creada por","Created by"))} ${liLink("",esc(author()))}</span></span><button class="lnk small" data-act="getapp">${ic(onPhone()?"phone":"dl",16)} ${esc(onPhone()?x("Guardar en mi celular","Add to my phone"):x("Descargar la app","Download the app"))}</button></div>`:""}${i===2?`<label>${esc(x("¿Cómo te llamamos?","What should we call you?"))}<input id="ob-name" maxlength="40" autocomplete="given-name" placeholder="${esc(x("Tu nombre","Your name"))}" value="${esc(S.name)}"></label>
+  <div class="q"><b>${esc(x("¿Cuánta experiencia tienes en research?","How much research experience do you have?"))}</b><div class="row" role="group">${RC.LVL.map(o=>`<button class="chip" data-act="pick" data-k="prof.lvl" data-v="${o[0]}" aria-pressed="${S.prof.lvl===o[0]}">${esc(L(o[1]))} <span class="muted xs">· ${esc(L(o[2]))}</span></button>`).join("")}</div></div>
   <div class="q"><b>${esc(x("¿Qué quieres lograr primero?","What do you want to do first?"))}</b>${chips("goal",goals,S.goal)}</div>
   ${CAP.dic?`<div class="row nw"><button class="mic" data-act="mic" data-t="ob-goal" aria-pressed="false" aria-label="${esc(x("Dictar","Dictate"))}">${ic("mic",24)}</button><label style="flex:1"><span class="hint" data-miclbl>${esc(x("O cuéntalo con tu voz","Or tell us by voice"))}</span><input id="ob-goal" maxlength="300" data-bind="goalTxt" value="${esc(S.goalTxt)}" placeholder="${esc(x("Ej. entender por qué abandonan el registro","E.g. understand why people drop sign-up"))}"></label></div><p class="xs muted" id="partial" aria-live="polite"></p>`:""}
   <p class="xs muted">${esc(x("Tus datos se guardan en tu cuenta de Claude de forma privada, o solo en este dispositivo. Puedes exportarlos o borrarlos en Ajustes.","Your data is stored privately in your Claude account, or only on this device. You can export or delete it in Settings."))}</p>
   <div class="row nw" style="gap:10px">${authorPic(36)}<span class="small">${esc(x("Hecha por","Made by"))} ${liLink("",esc(author()))}</span></div>`:""}</div></section>`).join("")}</div>
  <div class="ft"><div class="pd" id="pd">${sl.map((_,i)=>`<i class="${i?"":"on"}"></i>`).join("")}</div><button class="btn pri" id="obnext" data-act="obnext">${esc(x("Siguiente","Next"))}</button></div></div>`;
  document.body.appendChild(el);$("#app").inert=true;$("#nav").inert=true;
- const sc=$("#slides");sc.addEventListener("scroll",()=>{const i=Math.round(sc.scrollLeft/sc.clientWidth);$$("#pd i").forEach((d,j)=>d.classList.toggle("on",i===j));const b=$("#obnext");if(b)b.textContent=i===2?x("Empezar","Start"):x("Siguiente","Next")},{passive:true});
- setTimeout(()=>{const b=$("#obnext");if(b)b.focus()},50);
+ const sc=$("#slides");sc.addEventListener("scroll",()=>{const i=Math.round(sc.scrollLeft/sc.clientWidth);$$("#pd i").forEach((d,j)=>d.classList.toggle("on",i===j));const b=$("#obnext");if(b){b.textContent=i===2?x("Empezar","Start"):x("Siguiente","Next");b.hidden=i===0}},{passive:true});
+ {const b=$("#obnext");if(b)b.hidden=true}
+ setTimeout(()=>{const b=$('#onb [data-act="path"]');if(b)b.focus({preventScroll:true})},50);
 }
 function obDone(){const n=$("#ob-name");if(n&&n.value.trim())S.name=cut(n.value.trim(),40);S.onb=1;save();const o=$("#onb");if(o)o.remove();$("#app").inert=false;$("#nav").inert=false;render()}
 
@@ -667,7 +687,8 @@ function openMethod(id){
  openSheet(sheetTop(esc(L(m.n)),esc(L(m.d)))+`<div class="stack l">
   <div class="row">${kindTag(m.k)}<span class="tag">${esc(L(RC.QCAT[m.ev==="both"?"gen":m.ev].n))}</span>${m.g.map(g=>`<span class="tag">${esc(L(RC.GOALS[g].n))}</span>`).join("")}</div>
   <div class="meta"><span>${esc(x("Participantes","Participants"))} <b>${esc(L(m.np))}</b></span><span>${esc(x("Duración","Duration"))} <b>${esc(L(m.du))}</b></span><span>${esc(x("Dificultad","Difficulty"))} ${dots(m.df)}</span></div>
-  <div class="scene" id="scene">${sceneSVG(m.anim)}</div>
+  ${m.sb&&RC.SB[m.sb]?`<div class="row" title="${esc(x("Dimensiones del mapa de métodos de NN/g","Dimensions from the NN/g methods landscape"))}"><span class="tag tagv">${esc(x("Mide: ","Measures: "))}${esc(L(RC.SB[m.sb]))}</span>${m.cx&&RC.CX[m.cx]?`<span class="tag tagv">${esc(x("Contexto: ","Context: "))}${esc(L(RC.CX[m.cx]))}</span>`:""}</div>`:""}
+  <div class="scene" id="scene">${frameSVG(m.id,0)}</div>
   <div class="pbar" id="pbar" aria-hidden="true">${m.s.map((_,k)=>`<i class="${k===0?"f":""}"></i>`).join("")}</div>
   <div class="row sp nw"><button class="ib" data-act="pl" data-v="prev" aria-label="${esc(x("Paso anterior","Previous step"))}">${ic("prev",20)}</button><button class="btn pri" data-act="pl" data-v="toggle" id="plt" style="flex:1"></button><button class="ib" data-act="pl" data-v="next" aria-label="${esc(x("Siguiente paso","Next step"))}">${ic("chev",20)}</button></div>
   <div class="stp" id="stp" aria-live="polite"></div>
@@ -676,23 +697,365 @@ function openMethod(id){
   <section class="stack"><h3>${esc(x("Herramientas","Tools"))}</h3><div class="row">${tl}</div></section>
   <div class="row">${m.k!=="q"?`<a class="btn" href="#muestra" data-act="close">${esc(x("Calcular muestra","Calculate sample"))}</a>`:""}${m.u?`<a class="btn" href="#reclutar" data-act="close">${esc(x("Reclutar participantes","Recruit participants"))}</a>`:""}${m.id==="nps"?`<a class="btn" href="#encuestas" data-act="close">${esc(x("Ir a Encuestas","Go to Surveys"))}</a>`:""}</div>
  </div>`,L(m.n));
- applyScene($("#scene svg"),0,true);drawStep();if(PL.play)schedule();
+ drawStep(true);if(PL.play)schedule();
 }
-function drawStep(){
+function drawStep(first){
  const m=RC.M.find(z=>z.id===PL.id);if(!m)return;const st=$("#stp");if(!st)return;
  st.innerHTML=`<span class="num">${PL.i+1}</span><div><span class="xs muted">${esc(x("Paso","Step"))} ${PL.i+1} ${esc(x("de","of"))} ${m.s.length}</span><p style="font-weight:600;margin-top:2px">${esc(L(m.s[PL.i]))}</p></div>`;
  $$("#pbar i").forEach((b,k)=>b.classList.toggle("f",k<=PL.i));
- const n=m.s.length,map=n===3?[0,2,4][PL.i]:n===4?[0,1,2,4][PL.i]:Math.min(4,Math.round(PL.i*4/Math.max(1,n-1)));
- applyScene($("#scene svg"),map,false);
+ const sc=$("#scene");if(sc&&(!first||!sc.firstElementChild||sc.dataset.i!==String(PL.i))){sc.innerHTML=frameSVG(m.id,PL.i)}if(sc)sc.dataset.i=String(PL.i);
  const t=$("#plt");if(t)t.innerHTML=PL.play?ic("pause",18)+esc(x("Pausar","Pause")):ic("play",18)+esc(PL.i>=m.s.length-1?x("Repetir","Replay"):x("Reproducir","Play"));
 }
-function schedule(){clearTimeout(PL.t);PL.t=setTimeout(()=>{const m=RC.M.find(z=>z.id===PL.id);if(!m||!$("#stp"))return;if(PL.i<m.s.length-1){PL.i++;drawStep();schedule()}else{PL.play=false;drawStep()}},3400)}
+function schedule(){clearTimeout(PL.t);PL.t=setTimeout(()=>{const m=RC.M.find(z=>z.id===PL.id);if(!m||!$("#stp"))return;if(PL.i<m.s.length-1){PL.i++;drawStep();schedule()}else{PL.play=false;drawStep()}},4800)}
 function stopPlayer(){clearTimeout(PL.t);PL.play=false}
 function plCtl(v){const m=RC.M.find(z=>z.id===PL.id);if(!m)return;
  if(v==="prev"){PL.i=Math.max(0,PL.i-1);PL.play=false;clearTimeout(PL.t)}
  if(v==="next"){PL.i=Math.min(m.s.length-1,PL.i+1);PL.play=false;clearTimeout(PL.t)}
- if(v==="toggle"){if(PL.play){PL.play=false;clearTimeout(PL.t)}else{if(PL.i>=m.s.length-1){PL.i=0;applyScene($("#scene svg"),0,true)}PL.play=true;schedule()}}
+ if(v==="toggle"){if(PL.play){PL.play=false;clearTimeout(PL.t)}else{if(PL.i>=m.s.length-1){PL.i=0}PL.play=true;schedule()}}
  drawStep()}
+
+/* ===== 03b · ruta "Necesito una investigación": necesidades, inquietudes, oferta y brief lite ===== */
+let OFFER_SEEN=false,LEAD_T0=0,LEAD_DONE=null,NEED_SEL="";
+
+/* Selector de perfil reutilizable (bienvenida e Inicio) */
+function pathPicker(where){
+ const o=[["need","case",["Necesito una investigación","I need research done"],["Tengo un reto de negocio y quiero respuestas con evidencia.","I have a business challenge and want evidence-based answers."]],
+  ["do","research",["Quiero hacer una investigación","I want to run research"],["Planea, ejecuta y analiza tu research paso a paso.","Plan, run and analyze your research step by step."]]];
+ return `<div class="paths" role="group" aria-label="${esc(x("¿Qué te trae por aquí?","What brings you here?"))}">${o.map(p=>`<button class="pathc${S.prof.path===p[0]?" on":""}" data-act="path" data-v="${p[0]}" data-w="${where}" aria-pressed="${S.prof.path===p[0]}"><span class="pi pi-${p[0]}">${ic(p[1],24)}</span><span class="pt"><b>${esc(L(p[2]))}</b><span>${esc(L(p[3]))}</span></span>${ic("arrow",20)}</button>`).join("")}</div>`;
+}
+function choosePath(v,where){
+ if(!["need","do"].includes(v))return;S.prof.path=v;save();
+ if(where==="onb"){
+  if(v==="need"){obDone();location.hash="necesito";return}
+  const sc=$("#slides");if(sc)sc.scrollTo({left:sc.clientWidth,behavior:RM()?"auto":"smooth"});
+  $$('#onb [data-act="path"]').forEach(b=>{const on=b.dataset.v===v;b.setAttribute("aria-pressed",on);b.classList.toggle("on",on)});return}
+ if(v==="need"){if(location.hash==="#necesito")render();else location.hash="necesito"}else{if(location.hash==="#research")render();else location.hash="research"}
+}
+
+/* ---- Vista: necesito una investigación ---- */
+VIEWS.necesito=function(){
+ const sel=needById(NEED_SEL);
+ const cards=RC.NEEDS.map(n=>`<button class="need" data-act="needsel" data-v="${n.id}" aria-pressed="${NEED_SEL===n.id}"><span class="ni">${ic(n.ic,22)}</span><b>${esc(L(n.n))}</b><span class="small muted">${esc(L(n.ex))}</span></button>`).join("");
+ const det=sel?`<section class="card stack needdet" id="needdet" tabindex="-1" aria-live="polite">
+   <div class="row sp nw"><span class="kicker">${esc(x("Así lo investigaríamos","Here's how we'd research it"))}</span><span class="tag">${ic("clock",14)} ${esc(L(sel.t))}</span></div>
+   <h2>${esc(L(sel.n))}</h2>
+   <div class="row">${sel.m.map(id=>{const m=RC.M.find(z=>z.id===id);return m?`<button class="tag tagm" data-act="method" data-v="${m.id}">${esc(L(m.n))} ${ic("arrow",14)}</button>`:""}).join("")}</div>
+   <p class="small muted">${esc(x("Combinamos métodos cualitativos (el porqué) y cuantitativos (cuántos), y empezamos por los datos que ya tienes.","We combine qualitative (the why) and quantitative (how many) methods, and start from the data you already have."))}</p>
+   <div class="soft row nw" style="gap:12px">${ic("check",20)}<span><b>${esc(x("Qué recibes: ","What you get: "))}</b>${esc(L(sel.get))}</span></div>
+   <div class="row"><button class="btn pri" data-act="leadneed" data-v="${sel.id}">${esc(x("Pedir propuesta para esto","Request a proposal for this"))} ${ic("arrow",18)}</button></div></section>`
+  :`<p class="small muted">${esc(x("Elige la que más se parezca a tu situación y te mostramos cómo se investiga.","Pick the one closest to your situation and we'll show how to research it."))}</p>`;
+ const faq=RC.CONCERNS.map((c,i)=>`<details class="faq"${i===0?" open":""}><summary><span class="num">${i+1}</span><span>${esc(L(c.q))}</span>${ic("chev",18)}</summary><div class="fa stack">
+   <p>${esc(L(c.a))}</p>
+   ${c.sig?`<ol class="ga-st small sigs">${RC.QSIGNS.map(s=>`<li><span><b>${esc(L(s[0]))}.</b> ${esc(L(s[1]))}</span></li>`).join("")}</ol>
+   <div class="soft stack" style="gap:8px"><b class="small">${esc(x("Y habla el idioma del negocio:","And it speaks the business's language:"))}</b><div class="row">${RC.IMPACT.map(t=>`<span class="tag tagv">${esc(L(t))}</span>`).join("")}</div></div>`:""}
+   <p class="xs muted">${esc(x("Fuente: ","Source: "))}${c.src.map(s=>`<a href="${esc(s[1])}" target="_blank" rel="noopener noreferrer">${esc(s[0])}</a>`).join(" · ")}</p></div></details>`).join("");
+ return head("necesito",esc(x("¿Qué necesitas resolver?","What do you need to solve?")),esc(x("No necesitas saber de métodos. Empieza por tu reto y te decimos cómo investigarlo.","You don't need to know methods. Start with your challenge and we'll tell you how to research it.")))+
+ `<section class="stack l"><div class="needs" role="group" aria-label="${esc(x("Retos frecuentes","Common challenges"))}">${cards}<button class="need need-o" data-act="leadneed" data-v="otro"><span class="ni">${ic("plus",22)}</span><b>${esc(x("Mi reto es otro","My challenge is different"))}</b><span class="small muted">${esc(x("Cuéntanoslo con tus palabras.","Tell us in your own words."))}</span></button></div>${det}</section>
+ <section class="stack" aria-labelledby="faqh"><div class="stack" style="gap:4px"><span class="kicker">${esc(x("Antes de invertir","Before you invest"))}</span><h2 id="faqh">${esc(x("Lo que más preguntan los líderes","What leaders ask most"))}</h2></div><div class="faqs">${faq}</div></section>
+ ${typeof eduHTML==="function"?eduHTML("need"):""}
+ <section class="ofstrip" id="offerend"><span class="ofi">${appPic(44)}</span><span class="stack" style="gap:2px;flex:1"><b>${esc(x("Te enviamos una propuesta de investigación en 24 horas","We'll send you a research proposal in 24 hours"))}</b><span class="small">${esc(x("Cuéntanos tu reto en 3 minutos. Sin compromiso.","Tell us your challenge in 3 minutes. No commitment."))}</span></span><button class="btn pri" data-act="offer">${esc(x("Quiero mi propuesta","I want my proposal"))}</button></section>
+ <p class="small muted">${esc(x("¿Prefieres hacer la investigación tú?","Would you rather run the research yourself?"))} <button class="lnk" data-act="path" data-v="do" data-w="need">${esc(x("Ir a la guía paso a paso","Go to the step-by-step guide"))}</button></p>`;
+};
+AFTER.necesito=function(){
+ const s=$("#offerend");if(!s||OFFER_SEEN||!("IntersectionObserver" in window))return;
+ const t0=Date.now();let vis=false,tm=0;
+ const fire=()=>{if(OFFER_SEEN||!vis||SHEET||$("#onb")||route()!=="necesito")return;OFFER_SEEN=true;io.disconnect();clearTimeout(tm);openOffer()};
+ const io=new IntersectionObserver(es=>{vis=es.some(e=>e.isIntersecting);if(!vis)return;
+  if(window.scrollY>150)setTimeout(fire,600);else{clearTimeout(tm);tm=setTimeout(fire,Math.max(600,12000-(Date.now()-t0)))}},{threshold:.6});
+ io.observe(s);
+};
+function openOffer(){
+ OFFER_SEEN=true;
+ openSheet(`<div class="offer stack l"><div class="ofh"><div class="row sp nw" style="align-items:flex-start"><span class="ofbadge">${ic("gift",16)} ${esc(x("Oportunidad · sin compromiso","Opportunity · no commitment"))}</span><button class="ib ofx" data-act="close" aria-label="${esc(x("Cerrar","Close"))}">${ic("x",20)}</button></div>
+  <div class="row nw" style="gap:14px;align-items:center">${appPic(64)}<h2>${esc(x("Déjanos tu reto. Te enviamos una propuesta de investigación en 24 horas.","Leave us your challenge. We'll send you a research proposal in 24 hours."))}</h2></div></div>
+  <p>${esc(x("Nos cuentas el problema en 3 minutos y "+author()+", UX Research Lead, te responde con una propuesta lista para presentar:","Tell us the problem in 3 minutes and "+author()+", UX Research Lead, replies with a proposal ready to present:"))}</p>
+  <ul class="ofl">${RC.OFFER.map(o=>`<li>${ic("check",18)}<span>${esc(L(o))}</span></li>`).join("")}</ul>
+  <div class="row"><button class="btn pri big" data-act="ofgo">${esc(x("Quiero mi propuesta","I want my proposal"))} ${ic("arrow",18)}</button><button class="btn" data-act="close">${esc(x("Ahora no","Not now"))}</button></div>
+  <p class="xs muted">${esc(x("Respuesta en 24 horas hábiles. Tus datos solo se usan para preparar tu propuesta.","Reply within 24 business hours. Your data is only used to prepare your proposal."))}</p></div>`,x("Propuesta de investigación","Research proposal"),"hi");
+ const b=$('#layer [data-act="ofgo"]');if(b)b.focus({preventScroll:true});
+}
+
+/* ---- Vista: brief lite (captación) ---- */
+const LREQ=["need","prob","dec","name","email","ok"];
+const emailOk=v=>/^[^\s@]{1,64}@[^\s@]{1,100}\.[^\s@]{2,24}$/.test(v||"");
+function leadMissing(){const L=S.lead,m=[];if(!L.need)m.push(x("el tipo de reto","the type of challenge"));if((L.prob||"").trim().length<15)m.push(x("qué está pasando (15 caracteres o más)","what's happening (15+ characters)"));if((L.dec||"").trim().length<5)m.push(x("la decisión que tomarás","the decision you'll make"));if((L.name||"").trim().length<2)m.push(x("tu nombre","your name"));if(!emailOk(L.email))m.push(x("un correo válido","a valid email"));if(L.ok!=="1")m.push(x("tu autorización de contacto","your contact consent"));return m}
+const leadPct=()=>Math.round((LREQ.length-leadMissing().length)/LREQ.length*100);
+function leadProg(){const p=leadPct();return `<div class="stack" style="gap:6px"><div class="row sp small"><b>${esc(x("Tu brief","Your brief"))}</b><span class="muted">${p}%</span></div><div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}" aria-label="${esc(x("Avance del brief","Brief progress"))}"><i style="width:${p}%"></i></div></div>`}
+VIEWS.propuesta=function(){
+ if(!LEAD_T0)LEAD_T0=Date.now();
+ if(LEAD_DONE)return leadDoneHTML();
+ const L=S.lead,sel=needById(L.need),dsel=(L.data||"").split(",").filter(Boolean);
+ const needOpts=[...RC.NEEDS.map(n=>[n.id,n.n]),["otro",["Otro","Other"]]];
+ const multi=(opts,cur)=>`<div class="row" role="group">${opts.map(o=>`<button class="chip" data-act="ldata" data-v="${o[0]}" aria-pressed="${cur.includes(o[0])}">${esc(L_(o[1]))}</button>`).join("")}</div>`;
+ const right=`<aside class="stack l pcol"><section class="card stack" id="ldprog">${leadProg()}</section>
+  <section class="g g-offer stack"><span class="ofbadge">${ic("clock",16)} ${esc(x("En 24 horas hábiles","Within 24 business hours"))}</span><h3>${esc(x("Tu propuesta incluirá","Your proposal will include"))}</h3><ul class="ofl ofl-w">${RC.OFFER.map(o=>`<li>${ic("check",16)}<span>${esc(L_(o))}</span></li>`).join("")}</ul></section>
+  <section class="card row nw" style="gap:12px">${authorPic(48)}<span class="small"><b>${esc(author())}</b><br><span class="muted">${esc(x("UX Research Lead. Leo cada brief personalmente.","UX Research Lead. I read every brief personally."))}</span></span></section></aside>`;
+ return head("propuesta",esc(x("Cuéntanos tu reto","Tell us your challenge")),esc(x("Con esto preparamos tu propuesta de investigación en 24 horas hábiles. Toma unos 3 minutos y no necesitas saber de métodos.","We'll use this to prepare your research proposal within 24 business hours. It takes about 3 minutes and you don't need to know methods.")))+
+ `<div class="cols w"><form class="card stack l" id="leadf" novalidate>
+  <fieldset class="stack"><legend class="lg"><span class="num">1</span>${esc(x("El reto","The challenge"))}</legend>
+   <div class="q"><b>${esc(x("¿Qué se parece más a tu situación?","What's closest to your situation?"))}</b>${chips("lead.need",needOpts,L.need)}</div>
+   <label>${esc(x("¿Qué está pasando?","What's happening?"))}<textarea id="ld-prob" maxlength="1200" data-bind="lead.prob" data-live="lead" placeholder="${esc(sel?L_(sel.ex)+" "+x("Cuéntalo como se lo contarías a un colega.","Tell it like you would to a colleague."):x("Cuéntalo como se lo contarías a un colega.","Tell it like you would to a colleague."))}">${esc(L.prob||"")}</textarea></label>
+   <label>${esc(x("¿Qué decisión tomarás con la respuesta?","What decision will you make with the answer?"))}<input id="ld-dec" maxlength="300" data-bind="lead.dec" data-live="lead" value="${esc(L.dec||"")}" placeholder="${esc(x("Ej. rediseñar el registro o dejarlo como está","E.g. redesign sign-up or keep it as is"))}"></label></fieldset>
+  <fieldset class="stack"><legend class="lg"><span class="num">2</span>${esc(x("Contexto","Context"))}</legend>
+   <label><span>${esc(x("¿Quiénes son tus clientes o usuarios?","Who are your customers or users?"))} <span class="muted">${esc(x("(opcional)","(optional)"))}</span></span><input id="ld-users" maxlength="300" data-bind="lead.users" value="${esc(L.users||"")}" placeholder="${esc(x("Ej. pymes en México que facturan en línea","E.g. small businesses in Mexico that invoice online"))}"></label>
+   <div class="q"><b>${esc(x("¿Qué información ya tienes?","What information do you already have?"))}</b>${multi(RC.LEADQ.data,dsel)}</div>
+   <div class="q"><b>${esc(x("¿Para cuándo lo necesitas?","When do you need it?"))}</b>${chips("lead.when",RC.LEADQ.when,L.when)}</div>
+   <div class="q"><b>${esc(x("Presupuesto aproximado","Approximate budget"))} <span class="muted" style="font-weight:500">${esc(x("(opcional)","(optional)"))}</span></b>${chips("lead.budget",RC.LEADQ.budget,L.budget)}</div></fieldset>
+  <fieldset class="stack"><legend class="lg"><span class="num">3</span>${esc(x("¿A quién le enviamos la propuesta?","Who should we send the proposal to?"))}</legend>
+   <div class="grid2"><label>${esc(x("Nombre","Name"))}<input id="ld-name" maxlength="80" autocomplete="name" data-bind="lead.name" data-live="lead" value="${esc(L.name||"")}"></label>
+   <label><span>${esc(x("Empresa","Company"))} <span class="muted">${esc(x("(opcional)","(optional)"))}</span></span><input id="ld-co" maxlength="80" autocomplete="organization" data-bind="lead.co" value="${esc(L.co||"")}"></label>
+   <label>${esc(x("Correo","Email"))}<input id="ld-email" type="email" maxlength="120" autocomplete="email" inputmode="email" data-bind="lead.email" data-live="lead" value="${esc(L.email||"")}"></label>
+   <label><span>${esc(x("WhatsApp o teléfono","WhatsApp or phone"))} <span class="muted">${esc(x("(opcional)","(optional)"))}</span></span><input id="ld-phone" type="tel" maxlength="30" autocomplete="tel" data-bind="lead.phone" value="${esc(L.phone||"")}"></label></div>
+   <div class="q"><b>${esc(x("Tu rol","Your role"))}</b>${chips("lead.role",RC.LEADQ.role,L.role)}</div>
+   <label class="row nw" style="font-weight:500;align-items:flex-start"><input type="checkbox" id="ld-ok"${L.ok==="1"?" checked":""} style="margin-top:4px"> <span class="small">${esc(x("Acepto que "+author()+" me contacte para enviarme esta propuesta. Mis datos no se comparten ni se venden.","I agree that "+author()+" may contact me to send this proposal. My data is not shared or sold."))}</span></label>
+   <div class="hp" aria-hidden="true"><label>Website<input id="ld-web" tabindex="-1" autocomplete="off"></label></div></fieldset>
+  <div class="stack" style="gap:8px"><button class="btn pri big" type="submit">${esc(x("Enviar y recibir mi propuesta","Send and get my proposal"))} ${ic("arrow",18)}</button><div id="ldout" aria-live="polite"></div>
+  <p class="xs muted">${esc(noCloud()?x("Tu brief se envía de forma privada a "+author()+" mediante un servicio seguro de formularios. Su correo no se muestra en la app.","Your brief is sent privately to "+author()+" through a secure form service. His email isn't shown in the app."):x("Tu brief llega de forma privada a "+author()+". Nadie más lo ve.","Your brief reaches "+author()+" privately. Nobody else sees it."))}</p></div></form>${right}</div>`;
+};
+const L_=o=>L(o);
+function leadDoneHTML(){
+ const d=LEAD_DONE;
+ return `<section class="stack l done"><div class="g g-offer stack" style="text-align:center;justify-items:center"><span class="okc">${ic("check",34)}</span><h1>${esc(x("¡Recibido","Got it"))}${d.name?", "+esc(d.name):""}!</h1>
+  <p class="gm" style="max-width:52ch">${d.via==="li"?esc(x("Copiamos tu brief. Pégalo en un mensaje a "+author()+" en LinkedIn y te responderá con tu propuesta en 24 horas hábiles.","We copied your brief. Paste it in a LinkedIn message to "+author()+" and you'll get your proposal within 24 business hours.")):esc(x("Te enviaremos tu propuesta a "+d.email+" en 24 horas hábiles.","We'll send your proposal to "+d.email+" within 24 business hours."))}</p>
+  ${d.via==="li"?`<div class="row" style="justify-content:center">${liLink("btn pri",esc(x("Abrir LinkedIn","Open LinkedIn"))+" ↗")}<button class="btn ow" data-act="leadcopy">${esc(x("Copiar de nuevo","Copy again"))}</button></div>`:""}</div>
+  <div class="cols"><section class="card stack"><h2>${esc(x("Qué incluirá","What it will include"))}</h2><ul class="ofl">${RC.OFFER.map(o=>`<li>${ic("check",18)}<span>${esc(L(o))}</span></li>`).join("")}</ul></section>
+  <section class="card stack"><h2>${esc(x("Mientras tanto","Meanwhile"))}</h2><p class="small muted">${esc(x("Revisa las cinco señales de una buena investigación o explora los métodos.","Check the five signs of a good study or explore the methods."))}</p>
+  <div class="row"><a class="btn" href="#necesito">${esc(x("Ver las cinco señales","See the five signs"))}</a><button class="btn" data-act="leadtxt">${ic("dl",18)} ${esc(x("Descargar mi brief","Download my brief"))}</button><button class="btn ow" data-act="leadnew">${esc(x("Enviar otro reto","Send another challenge"))}</button></div></section></div></section>`;
+}
+function leadText(L){
+ const n=needById(L.need),opt=(arr,v)=>{const o=arr.find(z=>z[0]===v);return o?L_(o[1]):""};
+ const data=(L.data||"").split(",").filter(Boolean).map(v=>opt(RC.LEADQ.data,v)).join(", ");
+ return [x("BRIEF LITE · Research Compass","BRIEF LITE · Research Compass"),"",
+  x("Reto: ","Challenge: ")+(n?L_(n.n):L.need==="otro"?x("Otro","Other"):""),
+  x("Qué está pasando: ","What's happening: ")+(L.prob||"").trim(),
+  x("Decisión: ","Decision: ")+(L.dec||"").trim(),
+  x("Usuarios: ","Users: ")+((L.users||"").trim()||"—"),
+  x("Información disponible: ","Available information: ")+(data||"—"),
+  x("Para cuándo: ","Timing: ")+(opt(RC.LEADQ.when,L.when)||"—"),
+  x("Presupuesto: ","Budget: ")+(opt(RC.LEADQ.budget,L.budget)||"—"),"",
+  x("Nombre: ","Name: ")+(L.name||"").trim(),x("Empresa: ","Company: ")+((L.co||"").trim()||"—"),x("Rol: ","Role: ")+(opt(RC.LEADQ.role,L.role)||"—"),
+  x("Correo: ","Email: ")+(L.email||"").trim(),x("Teléfono: ","Phone: ")+((L.phone||"").trim()||"—")].join("\n");
+}
+/* Envío por formulario (Web3Forms): la clave es pública por diseño y no revela el correo de destino */
+const formOn=()=>/^[0-9a-f-]{20,60}$/i.test(RC.FORM_KEY||"");
+async function sendForm(subject,fields){
+ const k=RC.FORM_KEY;if(!formOn())return "nokey";
+ const body={access_key:k,subject:cut(subject,120),from_name:"Research Compass",botcheck:""};
+ for(const[a,b]of Object.entries(fields))if(SAFEK.test(a))body[a]=cut(String(b==null?"":b),2000);
+ try{const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),12000);
+  const r=await fetch("https://api.web3forms.com/submit",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify(body),signal:ctl.signal,referrerPolicy:"no-referrer",credentials:"omit"});clearTimeout(t);
+  const j=await r.json().catch(()=>({}));return r.ok&&j&&j.success?"ok":"fail"}catch(e){return "fail"}
+}
+async function sendLead(){
+ const out=$("#ldout"),L=S.lead;
+ const hp=$("#ld-web");if(hp&&hp.value){LEAD_DONE={name:"",email:"",via:"mail"};render();return}
+ const miss=leadMissing();
+ if(miss.length){if(out)out.innerHTML=`<div class="warn"><span>${esc(x("Falta: ","Missing: ")+miss.join(", ")+".")}</span></div>`;const f={need:'[data-k="lead.need"]',prob:"#ld-prob",dec:"#ld-dec",name:"#ld-name",email:"#ld-email",ok:"#ld-ok"};const first=LREQ.find(k=>(k==="need"&&!L.need)||(k==="prob"&&(L.prob||"").trim().length<15)||(k==="dec"&&(L.dec||"").trim().length<5)||(k==="name"&&(L.name||"").trim().length<2)||(k==="email"&&!emailOk(L.email))||(k==="ok"&&L.ok!=="1"));const el=first&&$(f[first]);if(el)el.focus();return}
+ if(Date.now()-LEAD_T0<4000){if(out)out.innerHTML=`<div class="warn"><span>${esc(x("Revisa tus datos un momento y vuelve a enviar.","Review your details for a moment and send again."))}</span></div>`;LEAD_T0=0;return}
+ const today=ymd(new Date());if(S.ld.day!==today){S.ld.day=today;S.ld.n=0}
+ if(S.ld.n>=3){if(out)out.innerHTML=`<div class="warn"><span>${esc(x("Llegaste al máximo de 3 briefs por día.","You reached the limit of 3 briefs per day."))}</span></div>`;return}
+ const btn=$('#leadf [type="submit"]');if(btn){btn.disabled=true;btn.textContent=x("Enviando…","Sending…")}
+ const txt=leadText(L),n=needById(L.need);let via="";
+ if(CL.db&&CL.uid){try{const ref=CL.db.doc("feedback/"+CL.uid);const s=await ref.get();const d=s.exists?s.data():{};const leads=(Array.isArray(d.leads)?d.leads:[]).slice(-9);
+   leads.push({need:L.need||"",prob:cut(L.prob||"",1200),dec:cut(L.dec||"",300),users:cut(L.users||"",300),data:cut(L.data||"",120),when:L.when||"",budget:L.budget||"",name:cut(L.name||"",80),co:cut(L.co||"",80),role:L.role||"",email:cut(L.email||"",120),phone:cut(L.phone||"",30),ts:Date.now(),lang:S.lang});
+   const body={items:Array.isArray(d.items)?d.items.slice(-20):[],leads};if(d.profile&&typeof d.profile==="object")body.profile=d.profile;await ref.set(body);via="db"}catch(e){}}
+ if(!via){const r=await sendForm(x("Nuevo brief: ","New brief: ")+(n?L_(n.n):x("Otro reto","Other challenge"))+" · "+cut(L.name||"",40),{name:L.name,email:L.email,replyto:L.email,message:txt,reto:n?L_(n.n):"otro",empresa:L.co||"",telefono:L.phone||""});if(r==="ok")via="mail";else if(r==="fail"){if(btn){btn.disabled=false;btn.textContent=x("Enviar y recibir mi propuesta","Send and get my proposal")}if(out)out.innerHTML=`<div class="warn"><span>${esc(x("No pudimos enviarlo. Revisa tu conexión e inténtalo de nuevo.","We couldn't send it. Check your connection and try again."))}</span></div>`;return}}
+ if(!via){try{navigator.clipboard.writeText(txt).catch(()=>{})}catch(e){}via="li";try{const w=window.open(RC.AUTHOR.url,"_blank","noopener,noreferrer");if(w)w.opener=null}catch(e){}}
+ S.ld.n++;LEAD_DONE={name:cut((L.name||"").trim().split(/\s+/)[0],40),email:cut(L.email||"",120),via,txt};
+ const keep={name:L.name,co:L.co,email:L.email,phone:L.phone,role:L.role,ok:L.ok};S.lead=keep;save();render();window.scrollTo(0,0);
+}
+
+/* ===== 03c · animaciones por paso (storyboards): cada paso de cada método tiene su propio cuadro ===== */
+const ftx=s=>typeof s==="string"&&s.includes("|")?s.split("|")[S.lang==="en"?1:0]:(s||"");
+const sT=(x,y,s,f=14,c="t",a="start",w="")=>`<text x="${x}" y="${y}" font-size="${f}" class="f-${c}" text-anchor="${a}"${w?` font-weight="${w}"`:""}>${esc(ftx(s))}</text>`;
+const fR=(x,y,w,h,r,c,ex="")=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" class="f-${c}"${ex}/>`;
+const fG=(cls,d,inner,st="")=>`<g class="${cls}" style="--d:${d}s;${st}">${inner}</g>`;
+const fAV=(x,y,c,s=1)=>`<g transform="translate(${x} ${y}) scale(${s})"><circle cx="0" cy="-16" r="11" class="f-${c}"/><path d="M-19 14c0-12 8-19 19-19s19 7 19 19z" class="f-${c}"/></g>`;
+const fCK=(x,y,c="emr")=>`<circle cx="${x}" cy="${y}" r="11" class="f-${c}"/><path d="M${x-5} ${y}l3.5 3.5 6.5-7" class="f-wst" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`;
+const fXX=(x,y)=>`<circle cx="${x}" cy="${y}" r="11" class="f-cor"/><path d="M${x-4.5} ${y-4.5}l9 9m0-9l-9 9" class="f-wst" stroke-width="2.4" stroke-linecap="round"/>`;
+const fWrap=(s,n)=>{const w=ftx(s).split(" "),o=[];let c="";for(const z of w){if((c+" "+z).trim().length>n&&c){o.push(c);c=z}else c=(c+" "+z).trim()}if(c)o.push(c);return o};
+const fBub=(x,y,w,h,c,side)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" class="f-${c}"/><path d="${side==="l"?`M${x+22} ${y+h-1}l-6 12 16-12z`:`M${x+w-22} ${y+h-1}l6 12-16-12z`}" class="f-${c}"/>`;
+const fLines=(x,y,arr,f=13,lh=17,c="t",w="")=>arr.map((s,i)=>sT(x,y+i*lh,s,f,c,"start",w)).join("");
+const fPhone=(x,y,w=96,h=180)=>`${fR(x,y,w,h,16,"card",' stroke-width="2"')}<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="16" class="f-ks" fill="none" stroke-width="2"/>${fR(x+10,y+14,w-20,12,6,"surf2")}${fR(x+10,y+36,w-20,36,8,"surf2")}${fR(x+10,y+80,(w-20)*.6,9,4,"surf2")}${fR(x+10,y+95,(w-20)*.8,9,4,"surf2")}`;
+const fTap=(x,y,d,fx,fy)=>fG("fly",d,`<circle cx="${x}" cy="${y}" r="9" class="f-uva" opacity=".9"/><circle cx="${x}" cy="${y}" r="16" class="f-us tapr" fill="none" stroke-width="2"/>`,`--fx:${fx}px;--fy:${fy}px`);
+const FR={
+ plan:p=>{const l=p.l||[],kv=p.kv;const h=44+Math.max(l.length,kv?kv.length:0)*34+(p.res?44:0);const y0=Math.max(8,Math.round((206-h)/2));
+  return `${fG("ap",0,fR(70,y0,280,h,18,"card")+`<rect x="70" y="${y0}" width="280" height="${h}" rx="18" class="f-line" fill="none"/>`+sT(90,y0+30,p.h||"",16,"t","start","700"))}
+  ${l.map((s,i)=>{const no=p.x&&p.x.includes(i);return fG("ap",.35+i*.45,`${fR(90,y0+48+i*34,22,22,6,no?"corf":"uvaf")}<g class="pop" style="--d:${.6+i*.45}s">${no?fXX(101,y0+59+i*34):fCK(101,y0+59+i*34,"uva")}</g>${sT(122,y0+64+i*34,s,14,no?"tm":"t")}`)}).join("")}
+  ${kv?kv.map((r,i)=>fG("ap",.3+i*.35,`${sT(90,y0+64+i*34,r[0],14,"tm")}${sT(330,y0+64+i*34,r[1],15,"t","end","700")}<line x1="90" x2="330" y1="${y0+74+i*34}" y2="${y0+74+i*34}" class="f-line"/>`)).join(""):""}
+  ${p.res?fG("pop",1.6,fR(90,y0+h-44,240,32,16,"uva")+sT(210,y0+h-23,p.res,15,"tw","middle","700")):""}`},
+ people:p=>{const n=p.n||5,gap=Math.min(70,300/n),x0=210-gap*(n-1)/2,cols=["sun","uva","cor","emr","sun","uva","cor"],bw=ftx(p.b||"").length*8.2+40;
+  return `${Array.from({length:n},(_,i)=>fG("pop",.15+i*.18,fAV(x0+i*gap,p.rows?84:104,cols[i%cols.length],1.25))).join("")}
+  ${p.b?fG("ap",.3+n*.18,fR(210-bw/2,150,bw,30,15,"uvaf")+sT(210,170,p.b,14,"tu","middle","700")):""}
+  ${p.rows?p.rows.map((r,i)=>fG("ap",.8+i*.4,fR(70,128+i*38,280,30,15,i?"uvaf":"sunf")+sT(210,148+i*38,r,14,"t","middle","700"))).join(""):""}`},
+ talk:p=>{const q=fWrap(p.q||"",19),a=p.a?fWrap(p.a,18):null;
+  return `${fG("pop",0,fAV(104,170,"uva",1.5))}${fG("pop",.15,fAV(316,170,"sun",1.5))}
+  ${p.q?fG("ap",.35,fBub(22,18+(2-q.length)*8,178,24+q.length*18,"uvaf","l")+fLines(36,40+(2-q.length)*8,q,14,18,"tu","600")):""}
+  ${fG("ap",.9,fBub(226,58,176,a?24+a.length*18:46,"sunf","r")+(a?fLines(240,80,a,14,18,"t"):`<g class="dots"><circle cx="292" cy="81" r="4" class="f-ink"/><circle cx="314" cy="81" r="4" class="f-ink"/><circle cx="336" cy="81" r="4" class="f-ink"/></g>`))}
+  ${p.ratio?fG("ap",1.4,`${fR(150,196,120,10,5,"surf2")}<rect x="150" y="196" width="26" height="10" rx="5" class="f-uva grw" style="--d:1.5s"/><rect x="178" y="196" width="92" height="10" rx="5" class="f-sun grw" style="--d:1.8s"/>`):""}`},
+ observe:p=>`${fG("ap",0,`<line x1="160" x2="400" y1="170" y2="170" class="f-ks" stroke-width="3"/>${fR(250,110,92,58,6,"card")}<rect x="250" y="110" width="92" height="58" rx="6" class="f-ks" fill="none" stroke-width="2"/>${fR(268,120,22,16,3,"sun")}${fR(234,166,124,6,3,"ink")}${fR(360,148,18,22,4,"cor")}`)}
+  ${fG("pop",.2,fAV(296,98,"sun",1.2))}${fG("pop",.5,fAV(96,150,"uva",1.4))}
+  ${(()=>{const nw=Math.max(124,Math.round(ftx(p.t||"").length*7.2+28)),ex=30+nw+14;return fG("ap",.9,`${fR(30,22,nw,62,10,"card")}<rect x="30" y="22" width="${nw}" height="62" rx="10" class="f-line" fill="none"/>${sT(42,46,p.t||"",12,"t","start","700")}${fR(42,56,88,6,3,"surf2")}${fR(42,68,64,6,3,"surf2")}`)+fG("ap",1.2,`<path d="M${ex} 52c14-12 34-12 48 0-14 12-34 12-48 0z" class="f-uvaf"/><circle cx="${ex+24}" cy="52" r="7" class="f-uva"/>`)})()}`,
+ screen:p=>{const st=p.s||"task";let r="";
+  r+=fG("ap",0,fPhone(162,14,96,186)+fR(172,168,76,22,11,p.mask?"surf2":"uva")+(p.mask?"":sT(210,183,"OK",12,"tw","middle","700")));
+  if(p.mask)r+=fG("ap",.4,`${fR(172,110,76,20,6,"surf2")}${sT(184,125,"•••• ••••",13,"t")}${fR(172,136,76,20,6,"surf2")}${sT(184,151,"••• ",13,"t")}`)+fG("pop",1,`<path d="M330 60l34 12v26c0 22-15 34-34 42-19-8-34-20-34-42V72z" class="f-uva"/><path d="M316 98l10 10 20-22" class="f-wst" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`)+fG("ap",1.3,sT(330,170,"Datos ocultos|Data masked",13,"tu","middle","700"));
+  if(p.task)r+=fG("ap",.2,fR(18,40,130,60,12,"card")+`<rect x="18" y="40" width="130" height="60" rx="12" class="f-line" fill="none"/>`+sT(30,62,"Tarea|Task",12,"tm","start","700")+fLines(30,82,fWrap(p.task,16).slice(0,1),13,16,"t","600"));
+  if(p.pop)r+=fG("pop",.6,fR(150,70,120,78,12,"card")+`<rect x="150" y="70" width="120" height="78" rx="12" class="f-us" fill="none" stroke-width="2"/>`+fLines(160,92,fWrap(p.pop,15).slice(0,2),12,15,"t","600")+fR(160,124,44,16,8,"emr")+fR(212,124,44,16,8,"surf2"));
+  if(p.hot)r+=fG("ap",.3,`<circle cx="210" cy="104" r="26" class="f-uva blink" opacity=".22"/>`);
+  if(p.q)r+=fG("ap",.7,fBub(270,26,138,22+fWrap(p.q,15).length*17,"sunf","l")+fLines(282,46,fWrap(p.q,15),13,17,"t"));
+  if(p.rep)r+=fG("ap",.3,`${fR(162,14,96,186,16,"ink")}<path d="M200 92l24 15-24 15z" class="f-ti"/>${fR(172,176,76,4,2,"surf2")}<rect x="172" y="176" width="46" height="4" rx="2" class="f-uva grw" style="--d:.6s"/>`)+[0,1,2].map(i=>fG("ap",.5+i*.25,fR(286,40+i*50,110,40,8,"card")+`<path d="M300 ${52+i*50}l12 8-12 8z" class="f-uva"/>`+fR(322,52+i*50,60,6,3,"surf2")+fR(322,64+i*50,40,6,3,"surf2"))).join("")+fG("ap",1.4,sT(341,196,"Sesiones|Sessions",12,"tm","middle"));
+  if(st==="task"&&!p.mask&&!p.rep)r+=fTap(210,179,1.1,60,40);
+  if(st==="ok")r+=fTap(210,179,.6,60,40)+fG("pop",1.4,fCK(250,166));
+  if(st==="err")r+=fTap(196,56,.6,70,90)+fG("pop",1.4,fXX(236,46));
+  if(st==="lost")r+=fG("ap",.4,`<path d="M232 196C150 160 270 130 190 104S150 60 214 54" class="f-cs drw" fill="none" stroke-width="2.5" stroke-dasharray="6 6" style="--d:.5s;--len:320"/>`)+fG("pop",1.6,`<circle cx="214" cy="54" r="12" class="f-cor"/>`+sT(214,59,"?",15,"tw","middle","800"));
+  return r},
+ notes:p=>{const l=p.l||[],fills=["sunf","uvaf","corf","emrf","sunf","uvaf"];
+  return l.slice(0,6).map((s,i)=>{const c=i%3,r=Math.floor(i/3),x=22+c*130,y=24+r*90;const hi=p.hi&&p.hi.includes(i);
+   return fG("pop",.15+i*.22,`${fR(x,y,120,74,10,hi?"uva":fills[i])}${p.stars?sT(x+12,y+24,p.stars[i]||"",13,hi?"tw":"t","start","700"):""}${fLines(x+12,y+(p.stars?44:30),fWrap(s,15).slice(0,2),13,17,hi?"tw":"t","600")}`)}).join("")},
+ cluster:p=>{const g=p.g||["","",""];
+  return g.map((s,i)=>fG("ap",i*.15,`<rect x="${14+i*136}" y="22" width="124" height="176" rx="16" class="f-us" fill="none" stroke-width="2" stroke-dasharray="7 6"/>${sT(76+i*136,46,s,14,"tu","middle","700")}`)).join("")+
+  Array.from({length:8},(_,k)=>{const i=k%3,j=Math.floor(k/3),x=30+i*136,y=62+j*42;return fG("fly",.5+k*.18,fR(x,y,92,32,8,["sunf","corf","emrf"][i])+fR(x+10,y+12,60,6,3,"surf2"),`--fx:${200-x}px;--fy:${-40-y+40}px`)}).join("")},
+ ladder:p=>{const L=["Dato|Data","Hallazgo|Finding","Insight|Insight","Recomendación|Recommendation"],c=["surf2","sunf","uvaf","uva"];
+  return L.map((s,i)=>fG("grwy",.2+i*.45,fR(12+i*100,160-i*38,96,40+i*38,12,c[i]))+fG("ap",.4+i*.45,sT(60+i*100,182-i*38,s,i===3?11.5:12.5,i===3?"tw":"t","middle","700"))).join("")+fG("ap",2,`<path d="M372 34l12-12 12 12M384 24v40" class="f-us" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`)},
+ cards:p=>{const l=p.l||["","","","","",""],m=p.m||"loose",g=p.g||["","",""],n=g.length;
+  if(m==="loose")return l.slice(0,6).map((s,i)=>{const x=24+(i%3)*124+(i>2?14:0),y=36+Math.floor(i/3)*84,rot=[-6,4,-3,5,-4,3][i];return fG("pop",.15+i*.2,`<g transform="rotate(${rot} ${x+56} ${y+26})">${fR(x,y,112,52,10,"card")}<rect x="${x}" y="${y}" width="112" height="52" rx="10" class="f-ks" fill="none" stroke-width="1.5"/>${sT(x+56,y+31,s,14,"t","middle","700")}</g>`)}).join("");
+  const W=n===2?190:124,gap=n===2?14:12,X=i=>14+i*(W+gap);
+  return g.map((s,i)=>fG("ap",i*.12,`<rect x="${X(i)}" y="22" width="${W}" height="176" rx="16" class="f-ks" fill="none" stroke-width="1.6" stroke-dasharray="7 6" opacity=".55"/>${m==="name"?`<g class="ap" style="--d:${1.6+i*.35}s">${fR(X(i)+12,30,W-24,26,13,"uva")}${sT(X(i)+W/2,48,s,13,"tw","middle","700")}</g>`:sT(X(i)+W/2,48,s||"?",14,"tm","middle","700")}`)).join("")+
+  (p.items||l).slice(0,n*2).map((s,k)=>{const i=k%n,j=Math.floor(k/n),x=X(i)+10,y=68+j*58;return fG("fly",.4+k*.2,fR(x,y,W-20,46,9,"card")+`<rect x="${x}" y="${y}" width="${W-20}" height="46" rx="9" class="f-line" fill="none"/>`+sT(x+(W-20)/2,y+28,s,13,"t","middle","600"),`--fx:${200-x}px;--fy:${-90-y+60}px`)}).join("")},
+ matrix:p=>{const l=p.l||[],N=6,cs=26,x0=168,y0=20,v=(r,c)=>(r<3&&c<3)||(r>=3&&c>=3)?(r===c?1:.75):.12+((r*7+c*3)%4)*.05;
+  let o=l.slice(0,N).map((s,r)=>fG("ap",.1+r*.08,sT(x0-10,y0+r*cs+18,s,13,"t","end","600"))).join("");
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++)o+=`<rect x="${x0+c*cs+1}" y="${y0+r*cs+1}" width="${cs-2}" height="${cs-2}" rx="4" class="f-uva ap" style="--d:${.3+(r+c)*.07}s" opacity="${v(r,c).toFixed(2)}"/>`;
+  o+=fG("ap",1.4,`<rect x="${x0-2}" y="${y0-2}" width="${cs*3+4}" height="${cs*3+4}" rx="7" class="f-ks" fill="none" stroke-width="2.5"/><rect x="${x0+cs*3-2}" y="${y0+cs*3-2}" width="${cs*3+4}" height="${cs*3+4}" rx="7" class="f-ks" fill="none" stroke-width="2.5"/>`);
+  o+=fG("ap",1.8,sT(x0+cs*6+12,y0+34,"Más oscuro|Darker",12.5,"t","start","700")+sT(x0+cs*6+12,y0+52,"= van juntas|= go together",12,"tm"));
+  return o},
+ tree:p=>{const N=[[210,30,"Inicio|Home"],[90,92,p.a||"Pagos|Payments"],[210,92,p.b||"Mi cuenta|My account"],[330,92,p.c||"Ayuda|Help"],[150,154,p.d||"Perfil|Profile"],[270,154,p.e||"Seguridad|Security"]],E=[[0,1],[0,2],[0,3],[2,4],[2,5]];
+  const path=p.r==="err"?[0,1]:[0,2,5];
+  let o=fG("ap",0,E.map(e=>`<line x1="${N[e[0]][0]}" y1="${N[e[0]][1]+14}" x2="${N[e[1]][0]}" y2="${N[e[1]][1]-14}" class="f-line" stroke-width="2"/>`).join(""));
+  o+=N.map((n,i)=>fG("ap",.1+i*.1,fR(n[0]-52,n[1]-14,104,28,14,(p.r&&path.includes(i))?(p.r==="err"&&i===1?"corf":"uvaf"):"card")+`<rect x="${n[0]-52}" y="${n[1]-14}" width="104" height="28" rx="14" class="f-line" fill="none"/>`+sT(n[0],n[1]+5,n[2],12.5,"t","middle","600"))).join("");
+  if(p.r){const pts=path.map(i=>N[i]);o+=fG("ap",.8,pts.slice(1).map((q,k)=>`<line x1="${pts[k][0]}" y1="${pts[k][1]+14}" x2="${q[0]}" y2="${q[1]-14}" class="${p.r==="err"?"f-cs":"f-us"} drw" stroke-width="4" stroke-linecap="round" style="--d:${.9+k*.4}s;--len:140"/>`).join(""));
+   const last=pts[pts.length-1];o+=fG("pop",1.9,p.r==="err"?fXX(last[0]+58,last[1]-14):fCK(last[0]+58,last[1]-14));
+   if(p.pct)o+=fG("ap",2.1,fR(252,180,154,26,13,p.r==="err"?"corf":"emrf")+sT(329,197,p.pct,12.5,"t","middle","700"))}
+  if(p.q)o+=fG("ap",.2,sT(14,198,p.q,12.5,"tm","start","700"));
+  return o},
+ funnel:p=>{const l=p.l||["Visita|Visit","Registro|Sign-up","Pago|Payment","Éxito|Success"],w=[260,190,80,64];
+  return l.map((s,i)=>fG("ap",.1+i*.15,sT(108,40+i*44,s,13,"t","end","600"))+`<rect x="120" y="${24+i*44}" width="${w[i]}" height="28" rx="8" class="${i===2?"f-cor":"f-uva"} grw" style="--d:${.3+i*.25}s"/>`).join("")+fG("pop",1.5,fR(212,111,112,30,15,"corf")+sT(274,131,"−58%",15,"t","middle","800"))+fG("ap",1.8,sT(334,131,p.k||"se van|drop off",12,"tm","start","700"))},
+ heat:p=>`${fG("ap",0,`${fR(112,10,196,196,12,"card")}<rect x="112" y="10" width="196" height="196" rx="12" class="f-line" fill="none"/>${fR(124,22,172,14,4,"surf2")}${fR(124,46,172,48,8,"surf2")}${fR(124,104,82,40,8,"surf2")}${fR(214,104,82,40,8,"surf2")}${fR(124,154,120,10,4,"surf2")}${fR(124,172,90,10,4,"surf2")}`)}
+  ${[[180,70,30,"cor",.5],[252,124,22,"sun",.8],[160,124,18,"sun",1],[210,70,16,"sun",.7]].map(b=>`<circle cx="${b[0]}" cy="${b[1]}" r="${b[2]}" class="f-${b[3]} pop" style="--d:${b[4]}s" opacity=".55"/>`).join("")}
+  ${fG("ap",1.3,`<line x1="100" x2="320" y1="150" y2="150" class="f-ks" stroke-width="2" stroke-dasharray="6 5"/>${sT(96,154,"60%",13,"t","end","800")}${sT(326,145,"llega|reach",11.5,"tm")}`)}
+  ${fG("pop",1.7,`<circle cx="268" cy="176" r="6" class="f-cor"/><circle cx="268" cy="176" r="13" class="f-cs" fill="none" stroke-width="2"/><circle cx="268" cy="176" r="20" class="f-cs" fill="none" stroke-width="1.5" opacity=".6"/>`)}
+  ${fG("ap",2,fWrap("Clic de frustración|Rage click",11).map((t,k)=>sT(316,176+k*15,t,12,"t","start","700")).join(""))}`,
+ ab:p=>{const m=p.step||"res";
+  if(m==="hyp")return fG("ap",0,fR(50,26,320,150,18,"card")+`<rect x="50" y="26" width="320" height="150" rx="18" class="f-line" fill="none"/>`+sT(72,58,"Si|If",14,"tu","start","800")+sT(100,58,"el botón dice «Pagar ahora»|the button says 'Pay now'",14)+sT(72,92,"Entonces|Then",14,"tu","start","800")+sT(152,92,"sube el pago|payments go up",14))+fG("ap",.8,fR(72,112,276,46,12,"uvaf")+sT(88,132,"Métrica: % que paga|Metric: % who pay",13,"t","start","700")+sT(88,150,"Efecto mínimo: +10%|Minimum effect: +10%",13,"tm"));
+  if(m==="split")return fG("pop",0,fAV(70,110,"ink",1.3))+fG("ap",.4,`<path d="M100 100C150 100 150 60 200 60" class="f-us drw" fill="none" stroke-width="3" style="--d:.5s;--len:140"/><path d="M100 120C150 120 150 160 200 160" class="f-us drw" fill="none" stroke-width="3" style="--d:.5s;--len:140"/>`)+[["A",60],["B",160]].map((v,i)=>fG("pop",1+i*.2,fR(206,v[1]-26,170,52,12,i?"uvaf":"surf2")+sT(226,v[1]+6,v[0],20,"t","start","800")+sT(356,v[1]+6,"50%",15,"t","end","700"))).join("")+fG("ap",1.6,sT(210,206,"Al azar · sin parar antes|Random · don't stop early",12,"tm","middle"));
+  return [["A","3.1%",120,"surf2"],["B","4.0%",156,"uva"]].map((v,i)=>fG("ap",i*.2,fR(40+i*180,20,160,120,14,"card")+`<rect x="${40+i*180}" y="20" width="160" height="120" rx="14" class="f-line" fill="none"/>`+sT(60+i*180,48,v[0],20,"t","start","800")+fR(60+i*180,62,120,10,5,"surf2")+fR(60+i*180,80,80,10,5,"surf2")+fR(60+i*180,104,90,22,11,i?"uva":"ink"))+`<rect x="${40+i*180}" y="${190-v[2]*.32}" width="160" height="${v[2]*.32}" rx="8" class="f-${v[3]} grwy" style="--d:${.6+i*.3}s"/>`+fG("ap",1+i*.3,sT(120+i*180,182,v[1],15,i?"tw":"t","middle","800"))).join("")+fG("pop",1.8,fR(300,4,104,26,13,"emr")+sT(352,22,"+29% · 95%",12.5,"tw","middle","800"))},
+ form:p=>{const q=fWrap(p.q||"",34).slice(0,2),k=p.k==null?5:p.k,sel=p.sel==null?-1:p.sel;let o=fG("ap",0,fR(30,18,360,176,18,"card")+`<rect x="30" y="18" width="360" height="176" rx="18" class="f-line" fill="none"/>`+fLines(50,50,q,15,20,"t","700"));
+  if(k){const w=Math.min(34,300/k),x0=210-(k*w)/2;for(let i=0;i<k;i++){const on=i===sel;o+=fG(on?"pop":"ap",on?1.3:.3+i*.05,fR(x0+i*w+2,104,w-4,34,8,on?"uva":"surf2")+sT(x0+i*w+w/2,126,String(k===11?i:i+1),13,on?"tw":"t","middle","700"))}
+   o+=fG("ap",.6,sT(x0,160,k===11?"Nada probable|Not at all likely":"Muy difícil|Very hard",11.5,"tm")+sT(x0+k*w,160,k===11?"Muy probable|Extremely likely":"Muy fácil|Very easy",11.5,"tm","end"))}
+  if(p.open)o+=fG("ap",.5,fR(50,96,320,70,12,"surf2")+`<text x="62" y="124" font-size="14" class="f-t type" style="--d:.9s">${esc(ftx(p.open))}</text><rect x="62" y="132" width="2" height="18" class="f-uva blink"/>`);
+  return o},
+ trend:p=>{const pts=p.pts||[[40,150],[120,140],[200,118],[280,96],[360,70]];let o=fG("ap",0,`<line x1="30" x2="390" y1="190" y2="190" class="f-line" stroke-width="2"/><line x1="30" x2="30" y1="14" y2="190" class="f-line" stroke-width="2"/>`);
+  o+=fG("ap",.2,`<line x1="30" x2="390" y1="150" y2="150" class="f-ks" stroke-width="1.6" stroke-dasharray="6 6" opacity=".6"/>${sT(392,146,"Base|Baseline",11.5,"tm","end","700")}<line x1="30" x2="390" y1="60" y2="60" class="f-us" stroke-width="1.6" stroke-dasharray="6 6"/>${sT(392,54,"Meta|Target",11.5,"tu","end","700")}`);
+  if(p.ci)o+=fG("ap",.5,`<path d="M40 136L120 124L200 100L280 76L360 48L360 92L280 116L200 136L120 156L40 164Z" class="f-uvaf"/>`);
+  o+=`<polyline points="${pts.map(q=>q.join(",")).join(" ")}" class="f-us drw" fill="none" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" style="--d:.6s;--len:380"/>`;
+  o+=pts.map((q,i)=>`<circle cx="${q[0]}" cy="${q[1]}" r="6" class="f-uva pop" style="--d:${.7+i*.25}s"/>`).join("");
+  if(p.x)o+=p.x.map((s,i)=>fG("ap",.3,sT(pts[i][0],206,s,11.5,"tm","middle","700"))).join("");
+  return o},
+ diary:p=>{const D=S.lang==="en"?["M","T","W","T","F","S","S"]:["L","M","M","J","V","S","D"],has=[1,1,0,1,1,0,1];
+  let o=D.map((d,i)=>fG("ap",i*.07,fR(140+i*38,24,32,150,10,"card")+`<rect x="${140+i*38}" y="24" width="32" height="150" rx="10" class="f-line" fill="none"/>`+sT(156+i*38,44,d,13,"tm","middle","700"))).join("");
+  o+=has.map((h,i)=>h?fG("pop",.5+i*.2,fR(144+i*38,56+(i%3)*30,24,36,6,i%2?"uvaf":"sunf")+fR(148+i*38,64+(i%3)*30,16,4,2,"surf2")+fR(148+i*38,72+(i%3)*30,12,4,2,"surf2")):"").join("");
+  o+=fG("ap",.2,fPhone(26,24,92,160));
+  if(p.m==="review")o+=fG("pop",2,fBub(206,118,170,46,"uva","l")+sT(220,146,"¿Qué pasó aquí?|What happened here?",13,"tw","start","700"));
+  else o+=fG("pop",1.8,`<circle cx="104" cy="36" r="14" class="f-cor"/>${sT(104,41,"1",13,"tw","middle","800")}`)+fG("ap",2.1,fBub(206,182,180,26,"uvaf","l").replace('rx="14"','rx="12"')+sT(218,200,"Recordatorio amable|Gentle reminder",12,"tu","start","700"));
+  return o},
+ journey:p=>{const l=p.l||["Descubre|Discover","Compara|Compare","Paga|Pay","Usa|Use"],n=l.length,X=i=>56+i*(308/(n-1));
+  if(p.m==="time")return fG("ap",0,`<line x1="30" x2="390" y1="104" y2="104" class="f-ks" stroke-width="3"/>`)+l.map((s,i)=>fG("pop",.3+i*.35,`<circle cx="${X(i)}" cy="104" r="12" class="f-${i===n-1?"uva":"sun"}"/>`)+fG("ap",.4+i*.35,fWrap(s,12).map((t,k)=>sT(X(i),(i%2?140:62)+k*16,t,13,"t","middle","700")).join(""))).join("");
+  let o=l.map((s,i)=>fG("ap",i*.1,fR(X(i)-44,176,88,26,13,"surf2")+sT(X(i),194,s,12,"t","middle","700"))).join("");
+  const Y=[70,96,150,84,60];
+  if(p.m==="evidence")o+=l.map((s,i)=>fG("pop",.4+i*.25,fR(X(i)-36,30+(i%2)*40,72,46,8,"sunf")+fR(X(i)-28,42+(i%2)*40,50,5,2,"surf2")+fR(X(i)-28,52+(i%2)*40,40,5,2,"surf2")+fR(X(i)-28,62+(i%2)*40,46,5,2,"surf2"))).join("");
+  else{o+=`<polyline points="${l.map((_,i)=>X(i)+","+Y[i]).join(" ")}" class="f-us drw" fill="none" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" style="--d:.4s;--len:420"/>`;
+   o+=l.map((_,i)=>`<circle cx="${X(i)}" cy="${Y[i]}" r="${i===2?10:6}" class="f-${i===2?"cor":"uva"} pop" style="--d:${.6+i*.3}s"/>`).join("");
+   o+=fG("ap",1.8,fR(X(2)-70,Y[2]-46,140,26,13,"corf")+sT(X(2),Y[2]-28,"Momento de la verdad|Moment of truth",11.5,"t","middle","700"))}
+  return o},
+ persona:p=>{if(p.m==="tension")return [0,1].map(i=>fG("pop",i*.2,fR(30+i*220,40,140,130,16,"card")+`<rect x="${30+i*220}" y="40" width="140" height="130" rx="16" class="f-line" fill="none"/>`+fAV(100+i*220,96,i?"uva":"sun",1.1)+sT(100+i*220,142,i?"Rápido|Fast":"Seguro|Safe",15,"t","middle","800"))).join("")+fG("pop",.9,`<path d="M214 70l-16 34h16l-10 34 26-44h-17l9-24z" class="f-cor"/>`)+fG("ap",1.3,sT(210,200,"Quiere rapidez vs. quiere control|Wants speed vs. wants control",12.5,"tm","middle"));
+  return fG("ap",0,fR(70,14,280,186,18,"card")+`<rect x="70" y="14" width="280" height="186" rx="18" class="f-line" fill="none"/>`)+fG("pop",.2,fAV(116,62,"sun",1.2))+fG("ap",.4,sT(150,52,"Ana · 34",16,"t","start","800")+sT(150,72,"Planea todo|Plans everything",13,"tm"))+fG("ap",.7,sT(92,112,"Objetivos|Goals",12.5,"tu","start","800")+`<rect x="92" y="120" width="200" height="8" rx="4" class="f-uva grw" style="--d:.8s"/><rect x="92" y="134" width="150" height="8" rx="4" class="f-uva grw" style="--d:.95s"/>`)+fG("ap",1.1,sT(92,164,"Frustraciones|Frustrations",12.5,"t","start","800")+`<rect x="92" y="172" width="170" height="8" rx="4" class="f-cor grw" style="--d:1.2s"/>`)+(p.vis?fG("pop",1.6,fR(250,24,92,24,12,"emr")+sT(296,40,"Visible|Visible",12,"tw","middle","700")):"")},
+ check:p=>{const l=p.l||[],m=p.m||"sev",sv=p.sv||["Alta|High","Media|Medium","Baja|Low","Alta|High"],sc={"Alta|High":"cor","Media|Medium":"sun","Baja|Low":"emr"};
+  return fG("ap",0,fR(36,14,348,186,16,"card")+`<rect x="36" y="14" width="348" height="186" rx="16" class="f-line" fill="none"/>`)+l.slice(0,4).map((s,i)=>{const y=30+i*42;
+   let mk="";if(m==="sev")mk=fG("pop",.6+i*.35,fR(278,y+2,92,26,13,(sc[sv[i]]||"sun")+(sc[sv[i]]==="sun"?"":""))+sT(324,y+20,typeof sv[i]==="number"?String(sv[i]):sv[i],12.5,sc[sv[i]]==="sun"?"tb":"tw","middle","800"));
+   else if(m==="num")mk=fG("pop",.6+i*.35,`<circle cx="350" cy="${y+15}" r="15" class="f-${p.n[i]>=3?"cor":p.n[i]===2?"sun":"emr"}"/>`+sT(350,y+20,String(p.n[i]),14,p.n[i]===2?"tb":"tw","middle","800"));
+   else mk=fG("pop",.6+i*.35,(p.ok&&p.ok[i])?fCK(350,y+15):fXX(350,y+15));
+   return fG("ap",.2+i*.3,sT(56,y+20,s,14,"t","start","600")+(i<3?`<line x1="56" x2="364" y1="${y+34}" y2="${y+34}" class="f-line"/>`:""))+mk}).join("")},
+ prio:p=>{const ax=p.ax||["Frecuencia|Frequency","Severidad|Severity"];
+  return fG("ap",0,`<rect x="110" y="14" width="200" height="176" rx="10" class="f-card"/><line x1="210" x2="210" y1="14" y2="190" class="f-line" stroke-width="2"/><line x1="110" x2="310" y1="102" y2="102" class="f-line" stroke-width="2"/>`)+fG("ap",.6,`<rect x="212" y="16" width="96" height="84" rx="8" class="f-uvaf"/>`+sT(260,40,"Primero|First",13,"tu","middle","800"))+
+  [[240,62,"cor",1],[284,80,"cor",1.1],[150,60,"sun",1.2],[250,150,"sun",1.3],[140,160,"emr",1.4],[180,130,"emr",1.5]].map(d=>`<circle cx="${d[0]}" cy="${d[1]}" r="9" class="f-${d[2]} pop" style="--d:${d[3]}s"/>`).join("")+
+  fG("ap",.3,sT(210,208,ax[0]+" →",12.5,"tm","middle","700")+`<text x="96" y="102" font-size="12.5" class="f-tm" text-anchor="middle" font-weight="700" transform="rotate(-90 96 102)">${esc(ftx(ax[1]))} →</text>`)},
+ group:p=>{const pos=[[210,46],[300,72],[316,140],[210,170],[104,140],[120,72]];
+  let o=fG("ap",0,`<ellipse cx="210" cy="108" rx="78" ry="44" class="f-surf2"/>`)+pos.map((q,i)=>fG("pop",.1+i*.12,fAV(q[0],q[1],i===0?"uva":["sun","cor","emr","sun","cor"][i-1],.95))).join("");
+  if(p.write)o+=pos.slice(1).map((q,i)=>fG("pop",.9+i*.12,fR(q[0]-12,q[1]+20,24,16,3,"card")+`<rect x="${q[0]-12}" y="${q[1]+20}" width="24" height="16" rx="3" class="f-line" fill="none"/>`)).join("")+fG("ap",1.6,sT(210,114,"1 · 2 · 3",13,"t","middle","800"));
+  else o+=[2,4,1].map((k,i)=>fG("pop",.9+i*.5,fBub(pos[k][0]-(k===2?96:6),pos[k][1]-52,90,26,"sunf",k===2?"r":"l")+sT(pos[k][0]-(k===2?51:-39),pos[k][1]-34,["Yo creo…|I think…","Para mí…|For me…","Y tú?|And you?"][i],12,"t","middle","600"))).join("")+fG("ap",1.2,`<circle cx="210" cy="30" r="20" class="f-us" fill="none" stroke-width="2.5"/>`);
+  return o},
+ a11y:p=>{const m=p.m||"auto",on=k=>m===k?"uva":"surf2";
+  let o=fG("ap",0,fR(14,20,124,150,16,"card")+fR(148,20,124,150,16,"card")+fR(282,20,124,150,16,"card"));
+  o+=fG("ap",.2,fR(30,40,92,44,10,"ink")+sT(76,70,"Aa",20,"ti","middle","800")+fR(30,92,92,44,10,"surf2")+`<text x="76" y="122" font-size="20" fill="#b9b9b9" text-anchor="middle" font-weight="800">Aa</text>`)+fG("pop",.7,fCK(118,58)+fXX(118,110));
+  o+=fG("ap",.3,[0,1,2].map(i=>fR(164,38+i*40,92,30,8,"surf2")).join(""))+`<rect x="160" y="34" width="100" height="38" rx="10" class="f-us focusmv" fill="none" stroke-width="3"/>`+fG("ap",.4,fR(178,146,64,18,5,"ink")+sT(210,159,"Tab",11,"ti","middle","800"));
+  o+=fG("ap",.4,`<path d="M316 80h14l18-16v52l-18-16h-14z" class="f-ink"/>`)+[0,1,2].map(i=>`<path d="M${358+i*12} ${76-i*6}c${8+i*2} ${10+i*6} ${8+i*2} ${26+i*10} 0 ${36+i*12}" class="f-us pop" fill="none" stroke-width="3" stroke-linecap="round" style="--d:${.8+i*.25}s"/>`).join("")+fG("ap",.6,sT(344,150,"Lector|Reader",12,"tm","middle","700"));
+  o+=fG("ap",.9,fR(14,176,124,26,13,on("auto"))+sT(76,193,"Automático|Automated",11.5,m==="auto"?"tw":"t","middle","700")+fR(148,176,124,26,13,on("kbd"))+sT(210,193,"Teclado|Keyboard",11.5,m==="kbd"?"tw":"t","middle","700")+fR(282,176,124,26,13,on("kbd"))+sT(344,193,"Lector|Screen reader",11.5,m==="kbd"?"tw":"t","middle","700"));
+  return o},
+ gaze:p=>{let o=fG("ap",0,`${fR(80,12,260,170,12,"card")}<rect x="80" y="12" width="260" height="170" rx="12" class="f-line" fill="none"/>${fR(96,26,228,16,4,"surf2")}${fR(96,52,140,60,8,"surf2")}${fR(246,52,78,60,8,"surf2")}${fR(96,124,228,12,4,"surf2")}${fR(96,146,100,22,11,"surf2")}`);
+  if(p.m==="calib")return o+[[100,30],[320,30],[210,97],[100,165],[320,165]].map((q,i)=>`<circle cx="${q[0]}" cy="${q[1]}" r="9" class="f-uva pop" style="--d:${.3+i*.35}s"/><circle cx="${q[0]}" cy="${q[1]}" r="3" class="f-wfill pop" fill="#fff" style="--d:${.3+i*.35}s"/>`).join("")+fG("ap",2.2,sT(210,204,"Sigue el punto|Follow the dot",12.5,"tm","middle","700"));
+  const F=[[150,80],[280,82],[170,130],[140,157],[290,128]];
+  o+=`<polyline points="${F.map(q=>q.join(",")).join(" ")}" class="f-us drw" fill="none" stroke-width="2" style="--d:.4s;--len:520"/>`+F.map((q,i)=>fG("pop",.5+i*.3,`<circle cx="${q[0]}" cy="${q[1]}" r="${14-i}" class="f-uva" opacity=".85"/>`+sT(q[0],q[1]+5,String(i+1),12,"tw","middle","800"))).join("");
+  if(p.m==="look")o+=fG("pop",2,fR(110,188,200,24,12,"corf")+sT(210,205,"Mirar ≠ entender|Looking ≠ understanding",12.5,"t","middle","800"));
+  return o},
+ versus:p=>{const H=p.h||["Tú|You","Competencia|Competitor"],R=p.l||[["Éxito|Success",.6,.85],["Tiempo|Time",.7,.45],["Frustración|Frustration",.5,.25]];
+  if(p.m==="terms")return H.map((h,i)=>fG("ap",i*.2,fR(20+i*200,14,180,186,16,i?"card":"uvaf")+sT(110+i*200,40,h,13.5,i?"tm":"tu","middle","800"))).join("")+R.map((r,j)=>fG("ap",.5+j*.3,fR(36,56+j*44,148,32,10,"card")+sT(110,77+j*44,r[0],13,"t","middle","700")+fR(236,56+j*44,148,32,10,"surf2")+sT(310,77+j*44,r[1],13,"t","middle","700"))+fG("pop",.8+j*.3,r[2]?fCK(210,72+j*44):fXX(210,72+j*44))).join("");
+  return H.map((h,i)=>fG("ap",i*.15,fR(140+i*140,12,130,30,15,i?"surf2":"uvaf")+sT(205+i*140,32,h,13,i?"t":"tu","middle","800"))).join("")+R.map((r,j)=>fG("ap",.3+j*.2,sT(128,72+j*46,r[0],13,"t","end","700"))+`<rect x="140" y="${58+j*46}" width="${Math.round(120*r[1])}" height="20" rx="6" class="f-uva grw" style="--d:${.5+j*.25}s"/><rect x="280" y="${58+j*46}" width="${Math.round(120*r[2])}" height="20" rx="6" class="f-ink grw" style="--d:${.6+j*.25}s" opacity=".55"/>`).join("")},
+ stake:p=>{const l=p.l||["Negocio|Business","Tecnología|Tech","Legal|Legal","Operación|Operations"],P=[[90,40],[330,40],[90,170],[330,170]];
+  return P.map((q,i)=>`<line x1="${q[0]}" y1="${q[1]}" x2="210" y2="104" class="f-us drw" stroke-width="2.5" stroke-linecap="round" style="--d:${.5+i*.25}s;--len:140" opacity=".55"/>`).join("")+fG("pop",0,`<path d="M210 54l56 50-56 50-56-50z" class="f-uva"/>`+sT(210,109,"Decisión|Decision",13,"tw","middle","800"))+P.map((q,i)=>fG("ap",.4+i*.25,fR(q[0]-62,q[1]-16,124,32,16,["sunf","corf","emrf","uvaf"][i])+sT(q[0],q[1]+5,l[i],13,"t","middle","700"))).join("")},
+ steps:p=>{const B=(x,y,w,s,c,d)=>fG("ap",d,fR(x,y,w,30,10,c)+sT(x+w/2,y+20,s,12.5,c==="uva"?"tw":"t","middle","700"));
+  let o=B(140,10,140,"Pagar factura|Pay invoice","uva",0)+`<path d="M210 40v14M80 54h260M80 54v10M210 54v10M340 54v10" class="f-ks ap" fill="none" stroke-width="2" style="--d:.3s"/>`;
+  o+=B(24,64,112,"1 Entrar|1 Log in","card",.5)+B(154,64,112,"2 Elegir|2 Choose","card",.7)+B(284,64,112,"3 Pagar|3 Pay","card",.9);
+  o+=`<path d="M296 94v65M296 125h10M296 159h10" class="f-ks ap" fill="none" stroke-width="2" style="--d:1.1s"/>`+B(306,110,86,"3.1 Tarjeta|3.1 Card","surf2",1.2)+B(306,144,86,"3.2 Listo|3.2 Done","surf2",1.35);
+  if(p.mark)o+=fG("pop",1.7,`<circle cx="404" cy="125" r="12" class="f-cor"/>`+sT(404,130,"!",15,"tw","middle","900"))+fG("pop",1.9,`<path d="M210 120l18 16-18 16-18-16z" class="f-sun"/>`+sT(210,141,"?",13,"tb","middle","900"))+fG("ap",2.1,sT(24,190,"! error · ? decisión|! error · ? decision",12.5,"tm","start","700"));
+  if(p.simp)o+=fG("ap",1.7,`<line x1="160" y1="79" x2="260" y2="79" class="f-cs" stroke-width="3"/>`)+fG("pop",2,fR(150,150,128,28,14,"emr")+sT(214,169,"−1 paso|−1 step",13,"tw","middle","800"));
+  return o},
+ sketch:p=>{const sh=(x,y,r,d)=>fG(p.swap&&d?"fly":"ap",d,`<g transform="rotate(${r} ${x+70} ${y+90})">${fR(x,y,140,180,6,"card")}<rect x="${x}" y="${y}" width="140" height="180" rx="6" class="f-ks" fill="none" stroke-width="1.5"/><path d="M${x+14} ${y+20}h112M${x+14} ${y+40}h70M${x+14} ${y+62}h112v40h-112zM${x+14} ${y+120}h60M${x+30} ${y+150}h80" class="f-ks" fill="none" stroke-width="2" stroke-linecap="round" stroke-dasharray="${p.swap?"0":"3 4"}"/></g>`,p.swap&&d?"--fx:160px;--fy:-20px":"");
+  return sh(80,14,-4,0)+(p.swap?sh(200,14,3,.9)+fG("pop",1.8,fAV(354,170,"sun",1.1))+fG("ap",2,sT(354,206,"«Computadora»|'Computer'",12,"tm","middle","700")):fG("ap",.8,`<path d="M300 60l50-50 14 14-50 50-20 6z" class="f-sun"/><path d="M300 60l-6 20 20-6" class="f-ink"/>`))},
+ search:p=>{let o=fG("ap",0,fR(40,16,340,40,20,"card")+`<rect x="40" y="16" width="340" height="40" rx="20" class="f-ks" fill="none" stroke-width="1.6"/><circle cx="64" cy="35" r="8" class="f-ks" fill="none" stroke-width="2.4"/><path d="M70 41l6 6" class="f-ks" stroke-width="2.4" stroke-linecap="round"/>`)+`<text x="86" y="41" font-size="15" class="f-t type" style="--d:.4s">${esc(ftx(p.q||"factura|invoice"))}</text>`;
+  if(p.none)return o+fG("pop",1.4,fR(110,90,200,70,16,"corf")+sT(210,122,"0 resultados|0 results",16,"t","middle","800")+sT(210,144,"y abandona|and leaves",13,"tm","middle"));
+  const l=p.l||[["factura|invoice",1],["recibo|bill",.8],["cancelar|cancel",.5],["soporte|support",.35]];
+  return o+l.map((r,i)=>fG("ap",.6+i*.2,sT(120,92+i*30,r[0],13,"t","end","600"))+`<rect x="130" y="${79+i*30}" width="${Math.round(230*r[1])}" height="18" rx="6" class="f-uva grw" style="--d:${.8+i*.2}s" opacity="${1-i*.15}"/>`).join("")},
+ decide:p=>fG("ap",0,fR(60,14,300,180,20,"card")+`<rect x="60" y="14" width="300" height="180" rx="20" class="f-us" fill="none" stroke-width="2"/>`)+fG("pop",.3,fCK(96,50,"uva"))+fG("ap",.4,sT(118,56,"Decisión acordada|Agreed decision",16,"t","start","800"))+(p.l||["Alcance: registro móvil|Scope: mobile sign-up","Éxito: +15% completan|Success: +15% complete","Fecha: 3 semanas|Date: 3 weeks"]).map((s,i)=>fG("ap",.8+i*.35,`<circle cx="86" cy="${92+i*32}" r="4" class="f-uva"/>`+sT(98,97+i*32,s,14))).join(""),
+ docs:p=>{const l=p.l||["Estudios|Studies","Reportes|Reports","Reseñas|Reviews"];
+  return l.map((s,i)=>fG("ap",i*.25,`<g transform="rotate(${[-8,0,8][i]} ${130+i*80} 110)">${fR(80+i*80,40,100,130,10,"card")}<rect x="${80+i*80}" y="40" width="100" height="130" rx="10" class="f-line" fill="none"/>${fR(92+i*80,56,76,8,4,"surf2")}${fR(92+i*80,72,60,8,4,"surf2")}${fR(92+i*80,88,70,8,4,"surf2")}</g>`)+fG("ap",.3+i*.25,sT(130+i*80,196,s,12.5,"t","middle","700"))).join("")+fG("fly",1,`<circle cx="300" cy="80" r="22" class="f-us" fill="none" stroke-width="4"/><path d="M316 96l20 20" class="f-us" stroke-width="5" stroke-linecap="round"/>`,"--fx:-140px;--fy:10px")},
+ highlight:p=>{const W=[300,260,310,220,280];
+  return fG("ap",0,fR(40,14,340,160,16,"card"))+W.map((w,i)=>fR(60,34+i*26,w,10,5,"surf2")).join("")+
+  `<rect x="60" y="30" width="170" height="18" rx="4" class="f-emr grw" opacity=".4" style="--d:.6s"/><rect x="140" y="82" width="190" height="18" rx="4" class="f-cor grw" opacity=".45" style="--d:1.2s"/><rect x="60" y="134" width="120" height="18" rx="4" class="f-emr grw" opacity=".4" style="--d:1.7s"/>`+
+  fG("ap",2,fR(60,184,14,14,3,"emr")+sT(80,196,"Da confianza|Builds trust",12.5,"t","start","700")+fR(220,184,14,14,3,"cor")+sT(240,196,"Confunde|Confusing",12.5,"t","start","700"))},
+ click:p=>{if(p.pref)return [["A","38%",.38],["B","62%",.62]].map((v,i)=>fG("ap",i*.2,fR(40+i*190,14,150,120,14,"card")+`<rect x="${40+i*190}" y="14" width="150" height="120" rx="14" class="f-line" fill="none"/>`+sT(60+i*190,42,v[0],18,"t","start","800")+fR(60+i*190,56,110,40,8,"surf2")+fR(60+i*190,104,70,16,8,i?"uva":"surf2"))+`<rect x="${40+i*190}" y="150" width="${Math.round(150*v[2])}" height="22" rx="8" class="f-${i?"uva":"ink"} grw" style="--d:${.6+i*.3}s" opacity="${i?1:.5}"/>`+fG("ap",1.2,sT(40+i*190,198,v[1],15,"t","start","800"))).join("");
+  let o=fG("ap",0,`${fR(110,12,200,170,12,"card")}<rect x="110" y="12" width="200" height="170" rx="12" class="f-line" fill="none"/>${fR(124,26,172,14,4,"surf2")}${fR(124,50,80,56,8,"surf2")}${fR(212,50,84,56,8,"surf2")}${fR(124,118,172,14,4,"surf2")}${fR(124,144,90,24,12,"surf2")}`);
+  if(p.m==="glance")return o+fG("pop",.5,`<circle cx="356" cy="50" r="28" class="f-sun"/>`+sT(356,57,"5 s",16,"tb","middle","800"))+`<circle cx="356" cy="50" r="34" class="f-us drw" fill="none" stroke-width="4" style="--d:.6s;--len:214"/>`;
+  if(p.m==="task")return o+fG("ap",.4,fR(14,40,90,56,12,"uvaf")+sT(24,62,"Tarea|Task",12,"tu","start","800")+sT(24,82,"Paga|Pay",13,"t","start","700"));
+  return o+fTap(169,156,.4,120,40)+fG("pop",1.3,fR(320,130,86,30,15,"emr")+sT(363,150,"1.8 s",14,"tw","middle","800"))+fG("ap",1.6,sT(320,120,"Primer clic|First click",12.5,"t","start","700"))},
+ proto:p=>{const m=p.m||"path",lab=p.l||(m==="iter"?["v1","v2","v3"]:m==="story"?["Problema|Problem","Idea|Idea","Resultado|Result"]:["1","2","3"]);
+  return [0,1,2].map(i=>{const x=30+i*130;let inner=m==="story"?fR(x,30,100,120,12,"card")+`<rect x="${x}" y="30" width="100" height="120" rx="12" class="f-line" fill="none"/>`+(i===0?`<circle cx="${x+50}" cy="80" r="24" class="f-cor" opacity=".3"/><path d="M${x+40} ${92}c6-6 14-6 20 0" class="f-ks" fill="none" stroke-width="2.5" stroke-linecap="round"/><circle cx="${x+42}" cy="76" r="3" class="f-ink"/><circle cx="${x+58}" cy="76" r="3" class="f-ink"/>`:i===1?`<circle cx="${x+50}" cy="74" r="22" class="f-sun"/><path d="M${x+42} ${96}h16v10a4 4 0 0 1-4 4h-8a4 4 0 0 1-4-4z" class="f-ink"/><path d="M${x+50} 40v-8M${x+24} 52l-6-6M${x+76} 52l6-6" class="f-ks" stroke-width="2.5" stroke-linecap="round"/>`:`<circle cx="${x+50}" cy="80" r="24" class="f-emr" opacity=".3"/><path d="M${x+40} ${86}c6 6 14 6 20 0" class="f-ks" fill="none" stroke-width="2.5" stroke-linecap="round"/><circle cx="${x+42}" cy="76" r="3" class="f-ink"/><circle cx="${x+58}" cy="76" r="3" class="f-ink"/>`)
+   :fPhone(x+4,22,92,150).replace(/class="f-ks"/g,m==="iter"&&i===0?'class="f-ks" stroke-dasharray="4 4"':'class="f-ks"');
+   return fG("ap",i*.35,inner+sT(x+50,190,lab[i],13,"t","middle","700"))+(i<2?`<path d="M${x+106} 96h18" class="f-us drw" fill="none" stroke-width="3" stroke-linecap="round" style="--d:${.4+i*.35}s;--len:20"/><path d="M${x+118} 90l6 6-6 6" class="f-us ap" fill="none" stroke-width="3" stroke-linecap="round" style="--d:${.6+i*.35}s"/>`:"")}).join("")+(m==="path"?`<rect x="${30+260+4}" y="148" width="92" height="22" rx="11" class="f-uva pop" style="--d:1.4s"/>`:"")},
+ forces:p=>{const F=[["Empuje|Push","emr",1],["Atracción|Pull","emr",1],["Ansiedad|Anxiety","cor",-1],["Hábito|Habit","cor",-1]];
+  return fG("pop",0,fR(170,82,80,40,20,"uva")+sT(210,107,"Cambio|Switch",13,"tw","middle","800"))+F.map((f,i)=>{const y=i%2?150:40,x=f[2]>0?30:270;return fG("ap",.3+i*.3,fR(x,y,120,28,14,f[1]+"f")+sT(x+60,y+19,f[0],12.5,"t","middle","800")+`<path d="M${f[2]>0?x+124:x-4} ${y+14}L${f[2]>0?166:254} ${102}" class="${f[1]==="emr"?"f-es":"f-cs"} drw" fill="none" stroke-width="3" style="--d:${.5+i*.3}s;--len:120"/>`)}).join("")+fG("ap",1.8,sT(100,206,"A favor|For",12,"tm","middle","700")+sT(330,206,"En contra|Against",12,"tm","middle","700"))},
+ flows:p=>{const r=(y,n,lab,c,d,loop)=>fG("ap",d,sT(14,y-14,lab,12.5,c==="uva"?"tu":"t","start","800")+Array.from({length:n},(_,i)=>fR(14+i*(392/n),y,392/n-10,26,8,i===2&&loop?"corf":c==="uva"?"uvaf":"surf2")).join(""));
+  return r(50,4,"Lo que creemos|What we assume","surf2",0)+r(140,6,"Lo que pasa|What actually happens","uva",.6,1)+fG("ap",1.4,`<path d="M170 168c0 30 60 30 60 0" class="f-cs drw" fill="none" stroke-width="2.5" style="--d:1.4s;--len:100"/>`)+fG("pop",1.8,sT(200,206,"Desvío|Detour",12,"t","middle","800"))},
+ bars:p=>{const l=p.l||[];return l.slice(0,4).map((r,i)=>fG("ap",.1+i*.2,sT(132,46+i*40,r[0],13,"t","end","600"))+`<rect x="142" y="${32+i*40}" width="${Math.round(230*r[1])}" height="22" rx="7" class="f-${r[2]||"uva"} grw" style="--d:${.3+i*.25}s"/>`+fG("ap",.8+i*.25,sT(150+Math.round(230*r[1]),48+i*40,r[3]||"",12.5,"t","start","800"))).join("")+(p.quote?fG("pop",1.6,fBub(150,186-6,250,28,"sunf","l").replace('rx="14"','rx="12"')+sT(162,199,p.quote,12.5,"t","start","600")):"")},
+ words:p=>{const W=p.l||["Confiable|Trustworthy","Lento|Slow","Claro|Clear","Moderno|Modern","Aburrido|Boring","Útil|Useful","Caro|Pricey","Amigable|Friendly"],on=p.on||[0,2,5];
+  return W.map((s,i)=>{const x=24+(i%4)*96,y=36+Math.floor(i/4)*62,sel=on.includes(i);return fG(sel?"pop":"ap",sel?1+on.indexOf(i)*.4:.1+i*.06,fR(x,y,88,40,20,sel?"uva":"card")+(sel?"":`<rect x="${x}" y="${y}" width="88" height="40" rx="20" class="f-line" fill="none"/>`)+sT(x+44,y+25,s,13,sel?"tw":"t","middle","700"))}).join("")+(p.cmp?fG("ap",2.4,sT(210,186,"Buscabas: confiable · claro · cercano|You wanted: trustworthy · clear · warm",12,"tu","middle","700")):"")},
+ log:p=>{const R=p.r||[["Pagar|Pay",1,"42 s","0"],["Cambiar plan|Change plan",0,"2:10","3"],["Factura|Invoice",1,"58 s","1"]];
+  return fG("ap",0,fR(24,14,372,186,16,"card")+`<rect x="24" y="14" width="372" height="186" rx="16" class="f-line" fill="none"/>`+sT(44,42,"Tarea|Task",12,"tm","start","800")+sT(232,42,"Éxito|Success",12,"tm","middle","800")+sT(300,42,"Tiempo|Time",12,"tm","middle","800")+sT(362,42,"Errores|Errors",12,"tm","middle","800"))+R.map((r,i)=>fG("ap",.4+i*.4,sT(44,82+i*40,r[0],14,"t","start","600")+sT(300,82+i*40,r[2],14,"t","middle","700")+sT(362,82+i*40,r[3],14,"t","middle","700")+`<line x1="44" x2="376" y1="${94+i*40}" y2="${94+i*40}" class="f-line"/>`)+fG("pop",.6+i*.4,r[1]?fCK(232,77+i*40):fXX(232,77+i*40))).join("")+(p.sus?fG("pop",2,fR(250,168,130,26,13,"uva")+sT(315,186,"SUS 74",13,"tw","middle","800")):"")}
+};
+function frameSVG(id,i){
+ const st=(RC.STORY&&RC.STORY[id])||[],f=st[i]||["plan",RC.M.find(z=>z.id===id).s[i]||["",""],{}],cap=L(f[1]);
+ let body="";try{body=(FR[f[0]]||FR.plan)(f[2]||{})}catch(e){body=""}
+ const fs=cap.length>34?15:17,w=Math.min(396,Math.round(30+cap.length*fs*.56));
+ return `<svg class="sf" viewBox="0 0 420 260" role="img" aria-label="${esc(cap)}" xmlns="http://www.w3.org/2000/svg"><rect width="420" height="260" class="f-bg"/><g>${body}</g>${fG("ap",.05,`<rect x="12" y="216" width="${w}" height="34" rx="17" class="f-ink"/>`+`<text x="27" y="${238}" font-size="${fs}" class="f-ti" font-weight="700">${esc(cap)}</text>`)}</svg>`;
+}
 
 /* ===== 04 · brief, propuesta, costos, muestra, reclutamiento ===== */
 const BF=[
@@ -1000,6 +1363,28 @@ const instCard=(id,big)=>{const v=RC.SV[id];return `<div class="stack"><div clas
  ${id==="sus"?`<details><summary>${esc(x("Las 10 afirmaciones","The 10 statements"))}</summary><ol class="steps small">${RC.SUSI.map(z=>`<li>${esc(L(z))}</li>`).join("")}</ol></details>`:""}
  <div class="row"><button class="btn sm" data-act="svcopy" data-v="${id}">${esc(x("Copiar preguntas","Copy questions"))}</button><button class="btn sm" data-act="svqual" data-v="${id}">Qualtrics TXT</button>${CAP.mcp?`<button class="btn sm" data-act="conn" data-s="Google Drive" data-w="sv:${id}">Google Drive</button>`:""}${["nps","csat","ces","sus","kano","tars"].includes(id)?`<button class="btn sm" data-act="svcalc" data-v="${id}">${esc(x("Calculadora","Calculator"))}</button>`:""}</div></div>`};
 function svText(id){return RC.SV[id].n+" · "+L(RC.SV[id].full)+"\n\n"+instItems(id).map((q,i)=>(i+1)+". "+q.t+(q.rows?"\n"+q.rows.map((r,k)=>"   "+(k+1)+". "+r).join("\n")+"\n   "+x("Escala: ","Scale: ")+q.o.join(" · "):q.o?"\n   "+q.o.join(" · "):q.type==="scale5"?"\n   1 · 2 · 3 · 4 · 5":"")).join("\n\n")}
+/* ---- comparativo educativo: qué mide cada encuesta y qué no ---- */
+let EDU_SEL="nps";
+function eduBody(){
+ const ids=Object.keys(RC.SV),C=RC.SVCMP,sel=ids.includes(EDU_SEL)?EDU_SEL:"nps",d=C.d[sel],sv=RC.SV[sel];
+ const box=(cls,icn,t,v)=>`<div class="eb ${cls}"><b>${ic(icn,18)} ${esc(t)}</b><p>${esc(L(v))}</p></div>`;
+ const head=ids.map(id=>`<th scope="col" class="${id===sel?"on":""}"><button class="eh" data-act="edusel" data-v="${id}" aria-pressed="${id===sel}">${esc(RC.SV[id].n)}</button></th>`).join("");
+ const rows=C.rows.map(r=>`<tr${r[1].length?"":' class="why"'}><th scope="row">${esc(L(r[0]))}</th>${ids.map(id=>{const y=r[1].includes(id);return `<td class="${id===sel?"on":""}">${y?`<span class="yes">${ic("check",15)}<span class="sr">${esc(x("Sí","Yes"))}</span></span>`:`<span class="no" aria-hidden="true">–</span><span class="sr">${esc(x("No","No"))}</span>`}</td>`}).join("")}</tr>`).join("");
+ return `<div class="seg" role="tablist" aria-label="${esc(x("Encuestas","Surveys"))}">${ids.map(id=>`<button role="tab" data-act="edusel" data-v="${id}" aria-selected="${id===sel}" aria-pressed="${id===sel}">${esc(RC.SV[id].n)}</button>`).join("")}</div>
+ <div class="stack" style="gap:10px"><div class="row sp nw"><h3>${esc(sv.n)} <span class="muted" style="font-weight:500">· ${esc(L(sv.full))}</span></h3></div>
+ <div class="edet">${box("y","check",x("Sí mide","It measures"),d.y)}${box("n","x",x("No mide","It doesn't measure"),d.n)}${box("u","spark",x("Úsala para","Use it for"),d.u)}${box("a","x",x("No sirve para","Not for"),d.a)}</div>
+ <p class="xs muted"><b>${esc(x("Escala: ","Scale: "))}</b>${esc(L(sv.scale))} · <b>${esc(x("Cuándo: ","When: "))}</b>${esc(L(sv.when))}</p></div>
+ <div class="stack" style="gap:8px"><b>${esc(x("¿Qué pregunta responde cada una?","Which question does each one answer?"))}</b><div class="emx" tabindex="0" role="region" aria-label="${esc(x("Tabla comparativa de encuestas","Survey comparison table"))}"><table class="mxt"><thead><tr><th scope="col"><span class="sr">${esc(x("Pregunta","Question"))}</span></th>${head}</tr></thead><tbody>${rows}</tbody></table></div>
+ <div class="warn" style="background:var(--uvaf);color:var(--uvaT)">${ic("spark",16)}<span>${esc(L(C.why))}</span></div></div>`;
+}
+function eduHTML(where){
+ const open=where==="need"||showEdu();
+ const title=x("Qué mide cada encuesta (y qué no)","What each survey measures (and what it doesn't)");
+ const sub=where==="need"?x("Si alguien te propone «hacer una encuesta», esto te ayuda a saber si es la indicada.","If someone suggests 'running a survey', this helps you know if it's the right one."):x("Toca una encuesta o una columna para ver para qué sirve y para qué no.","Tap a survey or a column to see what it's for and what it isn't.");
+ const inner=`<p class="small muted">${esc(sub)}</p><div class="stack l" id="edubody">${eduBody()}</div>`;
+ return open?`<section class="card stack l edu" aria-labelledby="eduh"><h2 id="eduh">${esc(title)}</h2>${inner}</section>`
+  :`<details class="faq edu"><summary><span>${ic("analysis",20)}</span><span>${esc(title)} <span class="muted xs" style="font-weight:500">${esc(x("· opcional","· optional"))}</span></span>${ic("chev",18)}</summary><div class="fa stack l" style="padding-left:16px">${inner}</div></details>`;
+}
 VIEWS.encuestas=function(){
  const t=S.sub.sv||"pick";let body="";
  if(t==="pick"){const r=svRec();body=`<div class="cols"><section class="card stack l">${RC.SVQ.map((q,i)=>`<div class="q"><b><span class="num">${i+1}</span>${esc(L(q.q))}</b>${chips("sv.a."+q.k,q.o,S.sv.a[q.k])}</div>`).join("")}</section>
@@ -1008,6 +1393,7 @@ VIEWS.encuestas=function(){
    ${r.alt?`<section class="card stack"><span class="kicker">${esc(x("Alternativa","Alternative"))}</span>${instCard(r.alt)}</section>`:""}`:`<section class="soft"><p class="muted">${esc(x("Responde tres preguntas cerradas y te decimos qué encuesta usar, cómo redactarla y cómo calcularla.","Answer three closed questions and we tell you which survey to use, how to word it and how to calculate it."))}</p></section>`}</div></div>`}
  if(t==="inst"){const pk=S.sv.pick;body=`<div class="th">${Object.keys(RC.SV).map(id=>`<article class="tc"${pk===id?' style="border-color:var(--ink);border-width:2px"':""}>${instCard(id)}</article>`).join("")}</div>`}
  if(t==="calc")body=calcsHTML();
+ if(t!=="calc")body+=eduHTML("sv");
  return head("encuestas",esc(x("Encuestas estándar","Standard surveys")),esc(x("NPS, CSAT, CES, SUS, UMUX-Lite, SEQ, PMF, Kano y TARS: cuál usar, cómo preguntarla y cómo calcularla.","NPS, CSAT, CES, SUS, UMUX-Lite, SEQ, PMF, Kano and TARS: which to use, how to ask and how to calculate.")))+segBtns("sv",[["pick",["Elegir en 3 preguntas","Pick in 3 questions"]],["inst",["Todas las encuestas","All surveys"]],["calc",["Calculadoras","Calculators"]]],t)+body;
 };
 const C={nps:[20,10,8],csat:[2,3,8,20,17],ces:[1,1,3,6,10,14,9],sus:[4,2,4,1,4,2,5,1,4,2],kf:0,kd:4,tars:{all:10000,target:6000,adopted:1800,retained:700,satisfied:500}};
@@ -1238,10 +1624,10 @@ VIEWS.feedback=function(){
  `<div class="cols"><section class="card stack l"><div class="q"><b>${esc(x("Tipo","Type"))}</b>${chips("fb.t",[["idea",["Idea","Idea"]],["bug",["Algo falla","Something's broken"]],["love",["Me encanta","I love it"]],["otro",["Otro","Other"]]],f.t)}</div>
  <div class="q"><b>${esc(x("¿Qué tan útil te parece la app?","How useful is the app?"))}</b><div class="scale" style="--n:5">${[1,2,3,4,5].map(v=>`<button type="button" data-act="fbr" data-v="${v}" aria-pressed="${f.r===v}">${v}</button>`).join("")}</div><div class="row sp xs muted"><span>${esc(x("Nada útil","Not useful"))}</span><span>${esc(x("Muy útil","Very useful"))}</span></div></div>
  <label>${esc(x("Tu mensaje","Your message"))}<textarea id="fb-m" maxlength="1500" data-fb="m" placeholder="${esc(x("Cuéntanos qué pasó o qué te gustaría.","Tell us what happened or what you'd like."))}">${esc(f.m)}</textarea></label>
- ${noCloud()?"":`<label class="row nw" style="font-weight:500"><input type="checkbox" id="fb-c" data-fb="c"${f.c?" checked":""}> ${esc(x("Pueden contactarme sobre esto","You can contact me about this"))}</label>`}
- ${!noCloud()&&f.c?`<label>${esc(x("Correo para contactarte (opcional)","Email to contact you (optional)"))}<input type="email" id="fb-e" maxlength="120" data-fb="e" value="${esc(f.e)}" autocomplete="email"></label>`:""}
- <p class="xs muted">${esc(noCloud()?x("No incluyas datos sensibles. Al tocar el botón copiamos tu mensaje y abrimos el LinkedIn de "+author()+" para que se lo envíes por mensaje privado.","Don't include sensitive data. When you tap the button we copy your message and open "+author()+"'s LinkedIn so you can send it as a private message."):x("No incluyas datos sensibles. Tu mensaje llega de forma privada al dueño de la app; nadie más lo ve.","Don't include sensitive data. Your message goes privately to the app owner; nobody else sees it."))}</p>
- <button class="btn pri" data-act="fbsend">${esc(noCloud()?x("Enviar por LinkedIn","Send via LinkedIn"):x("Enviar feedback","Send feedback"))}</button><div id="fbout" aria-live="polite"></div></section>
+ ${noCloud()&&!formOn()?"":`<label class="row nw" style="font-weight:500"><input type="checkbox" id="fb-c" data-fb="c"${f.c?" checked":""}> ${esc(x("Pueden contactarme sobre esto","You can contact me about this"))}</label>`}
+ ${(!noCloud()||formOn())&&f.c?`<label>${esc(x("Correo para contactarte (opcional)","Email to contact you (optional)"))}<input type="email" id="fb-e" maxlength="120" data-fb="e" value="${esc(f.e)}" autocomplete="email"></label>`:""}
+ <p class="xs muted">${esc(noCloud()&&!formOn()?x("No incluyas datos sensibles. Al tocar el botón copiamos tu mensaje y abrimos el LinkedIn de "+author()+" para que se lo envíes por mensaje privado.","Don't include sensitive data. When you tap the button we copy your message and open "+author()+"'s LinkedIn so you can send it as a private message."):x("No incluyas datos sensibles. Tu mensaje llega de forma privada al dueño de la app; nadie más lo ve.","Don't include sensitive data. Your message goes privately to the app owner; nobody else sees it."))}</p>
+ <button class="btn pri" data-act="fbsend">${esc(noCloud()&&!formOn()?x("Enviar por LinkedIn","Send via LinkedIn"):x("Enviar feedback","Send feedback"))}</button><div id="fbout" aria-live="polite"></div></section>
  <section class="g g-sun stack"><h2>${esc(x("Gracias por ayudarnos","Thanks for helping"))}</h2><p class="gm">${esc(x("Cada mensaje se revisa. Si dejas tu correo, podríamos invitarte a probar nuevas funciones.","Every message gets reviewed. If you leave your email, we may invite you to try new features."))}</p></section></div>`;
 };
 let FB={t:"idea",r:0,m:"",c:false,e:""};
@@ -1257,6 +1643,9 @@ async function sendFeedback(){
    S.fb.n++;save();FB={t:"idea",r:0,m:"",c:false,e:""};render();toast(x("¡Gracias! Recibimos tu feedback","Thanks! We got your feedback"));return}catch(e){}}
  if(noCloud()){const tl={idea:["Idea","Idea"],bug:["Algo falla","Something's broken"],love:["Me encanta","I love it"],otro:["Otro","Other"]}[item.t];
   const txt="Research Compass · "+L(tl)+(item.r?" · "+item.r+"/5":"")+"\n\n"+m;
+  if(formOn()){const b=$('[data-act="fbsend"]');if(b){b.disabled=true;b.textContent=x("Enviando…","Sending…")}const r=await sendForm("Feedback · "+L(tl)+(item.r?" · "+item.r+"/5":""),{message:txt,tipo:L(tl),utilidad:item.r||"",idioma:S.lang,...(item.c&&item.e?{email:item.e,replyto:item.e}:{})});
+   if(r==="ok"){S.fb.n++;save();FB={t:"idea",r:0,m:"",c:false,e:""};render();toast(x("¡Gracias! Recibimos tu feedback","Thanks! We got your feedback"));return}
+   if(b){b.disabled=false;b.textContent=x("Enviar feedback","Send feedback")}if(out)out.innerHTML=`<div class="warn"><span>${esc(x("No pudimos enviarlo. Revisa tu conexión e inténtalo de nuevo.","We couldn't send it. Check your connection and try again."))}</span></div>`;return}
   try{navigator.clipboard.writeText(txt).catch(()=>{})}catch(e){}
   S.fb.n++;save();
   if(out)out.innerHTML=`<div class="ok"><span>${esc(x("¡Gracias! Ya copiamos tu mensaje. Abre el LinkedIn de "+author()+", toca Enviar mensaje y pégalo.","Thanks! We copied your message. Open "+author()+"'s LinkedIn, tap Message and paste it."))}</span></div><div class="row">${liLink("btn pri",esc(x("Abrir LinkedIn","Open LinkedIn"))+" ↗")}<button class="btn sm" data-act="fbcopy">${esc(x("Copiar de nuevo","Copy again"))}</button></div>`;
@@ -1276,6 +1665,8 @@ VIEWS.ajustes=function(){
  return head("ajustes",esc(x("Perfil, privacidad y conexiones","Profile, privacy and connections")),"")+
  `<div class="cols"><div class="stack l"><section class="card stack l"><h2>${esc(x("Tu perfil","Your profile"))}</h2>
   <label>${esc(x("Nombre","Name"))}<input maxlength="40" data-bind="name" value="${esc(S.name)}" autocomplete="given-name"></label>
+  <div class="q"><b>${esc(x("¿Qué buscas en la app?","What are you here for?"))}</b><div class="row" role="group">${[["need",["Necesito una investigación","I need research done"]],["do",["Quiero hacer una investigación","I want to run research"]]].map(o=>`<button class="chip" data-act="pick" data-k="prof.path" data-v="${o[0]}" aria-pressed="${S.prof.path===o[0]}">${esc(L(o[1]))}</button>`).join("")}</div></div>
+  <div class="q"><b>${esc(x("Tu experiencia en research","Your research experience"))}</b><div class="row" role="group">${RC.LVL.map(o=>`<button class="chip" data-act="pick" data-k="prof.lvl" data-v="${o[0]}" aria-pressed="${S.prof.lvl===o[0]}">${esc(L(o[1]))}</button>`).join("")}</div></div>
   <div class="q"><b>${esc(x("Tu objetivo principal","Your main goal"))}</b>${chips("goal",[["plan",["Planear research","Plan research"]],["survey",["Encuestas","Surveys"]],["analyze",["Analizar","Analyze"]],["learn",["Aprender","Learn"]]],S.goal||"plan")}</div>
   <div class="row"><button class="btn" data-act="reonb">${esc(x("Ver la bienvenida de nuevo","See the welcome again"))}</button><button class="btn" data-act="ckshow">${esc(x("Restaurar primeros pasos","Restore first steps"))}</button></div></section>
  <section class="card stack"><h2>${esc(x("Inicio de sesión y almacenamiento","Sign-in and storage"))}</h2>
@@ -1350,14 +1741,17 @@ VIEWS.seguridad=function(){
 VIEWS.admin=function(){
  if(!CL.owner)return head("admin",esc(x("Panel del dueño","Owner panel")),"")+`<div class="empty"><p>${esc(x("Esta sección es solo para el dueño de la app.","This section is only for the app owner."))}</p><a class="btn" href="#inicio">${esc(x("Ir a Inicio","Go Home"))}</a></div>`;
  return head("admin",esc(x("Panel del dueño","Owner panel")),esc(x("Feedback y respuestas de la encuesta inicial. Solo tú lo ves.","Feedback and first-run survey answers. Only you see this.")))+
- `<div class="cols w"><section class="card stack"><div class="row sp"><h2>${esc(x("Bandeja de feedback","Feedback inbox"))}</h2><button class="btn sm" data-act="adminload">${esc(x("Actualizar","Refresh"))}</button></div><div id="inbox"><p class="muted">${esc(x("Cargando…","Loading…"))}</p></div></section>
+ `<section class="card stack"><div class="row sp"><h2>${esc(x("Solicitudes de propuesta","Proposal requests"))}</h2><span class="tag tagv">${esc(x("Responde en 24 h","Reply within 24 h"))}</span></div><div id="leads"><p class="muted">${esc(x("Cargando…","Loading…"))}</p></div></section>
+ <div class="cols w"><section class="card stack"><div class="row sp"><h2>${esc(x("Bandeja de feedback","Feedback inbox"))}</h2><button class="btn sm" data-act="adminload">${esc(x("Actualizar","Refresh"))}</button></div><div id="inbox"><p class="muted">${esc(x("Cargando…","Loading…"))}</p></div></section>
  <div class="stack l"><section class="card stack"><h2>${esc(x("Encuesta inicial","First-run survey"))}</h2><div id="prof"></div></section>
  <section class="card stack"><h2>${esc(x("Formulario alterno","Fallback form"))}</h2><p class="small muted">${esc(x("Para quien no puede escribir en la app (solo lectura): pega el link de un Google Form o Tally que te llegue por correo. No se muestra tu dirección.","For people who can't write to the app (read-only): paste a Google Form or Tally link that emails you. Your address is never shown."))}</p><div class="row nw"><input id="fburl" aria-label="${esc(x("Link del formulario alterno","Fallback form link"))}" type="url" maxlength="300" placeholder="https://tally.so/r/…" value="${esc(FBURL)}"><button class="btn" data-act="fburl">${esc(x("Guardar","Save"))}</button></div></section></div></div>`;
 };
 async function adminLoad(){
- const ib=$("#inbox"),pf=$("#prof");if(!ib||!CL.db)return;
+ const ib=$("#inbox"),pf=$("#prof"),ldb=$("#leads");if(!ib||!CL.db)return;
  try{const snap=await withTimeout(CL.db.collection("feedback").limit(1000).get(),10000);if(snap==="__timeout")throw 0;
-  const items=[],prof=[];snap.docs.forEach(d=>{const v=d.data()||{};(Array.isArray(v.items)?v.items:[]).forEach(i=>{if(i&&typeof i==="object"&&typeof i.m==="string")items.push({t:String(i.t),r:clampN(i.r,0,5),m:cut(i.m,1500),c:!!i.c,e:typeof i.e==="string"?cut(i.e.replace(/[\r\n]/g,""),120):"",ts:+i.ts||0})});if(v.profile&&typeof v.profile==="object")prof.push(v.profile)});
+  const items=[],prof=[],leads=[];snap.docs.forEach(d=>{const v=d.data()||{};(Array.isArray(v.items)?v.items:[]).forEach(i=>{if(i&&typeof i==="object"&&typeof i.m==="string")items.push({t:String(i.t),r:clampN(i.r,0,5),m:cut(i.m,1500),c:!!i.c,e:typeof i.e==="string"?cut(i.e.replace(/[\r\n]/g,""),120):"",ts:+i.ts||0})});if(v.profile&&typeof v.profile==="object")prof.push(v.profile);(Array.isArray(v.leads)?v.leads:[]).forEach(l=>{if(l&&typeof l==="object"&&typeof l.prob==="string")leads.push(l)})});
+  leads.sort((a,b)=>(+b.ts||0)-(+a.ts||0));
+  if(ldb){const opt=(arr,v)=>{const o=arr.find(z=>z[0]===v);return o?L(o[1]):"—"};ldb.innerHTML=leads.length?leads.slice(0,100).map(l=>{const n=needById(l.need);return `<div class="snip stack" style="gap:6px"><div class="row sp"><span class="row"><span class="tag tagv">${esc(n?L(n.n):x("Otro reto","Other challenge"))}</span><span class="tag">${esc(opt(RC.LEADQ.when,l.when))}</span><span class="tag">${esc(opt(RC.LEADQ.budget,l.budget))}</span></span><span class="xs muted">${esc(new Date(+l.ts||0).toLocaleString(lang()==="en"?"en-US":"es-MX"))}</span></div><p><b>${esc(cut(String(l.name||""),80))}</b>${l.co?" · "+esc(cut(String(l.co),80)):""} · ${esc(opt(RC.LEADQ.role,l.role))}</p><p>${esc(cut(String(l.prob||""),1200))}</p><p class="small"><b>${esc(x("Decisión: ","Decision: "))}</b>${esc(cut(String(l.dec||""),300))}</p>${l.users?`<p class="small"><b>${esc(x("Usuarios: ","Users: "))}</b>${esc(cut(String(l.users),300))}</p>`:""}<p class="xs muted">${esc(cut(String(l.email||"").replace(/[\r\n]/g,""),120))}${l.phone?" · "+esc(cut(String(l.phone).replace(/[\r\n]/g,""),30)):""}</p></div>`}).join(""):`<p class="muted">${esc(x("Aún no hay solicitudes.","No requests yet."))}</p>`}
   items.sort((a,b)=>(+b.ts||0)-(+a.ts||0));
   const TL={idea:x("Idea","Idea"),bug:x("Falla","Bug"),love:x("Me encanta","Love"),otro:x("Otro","Other")};
   ib.innerHTML=items.length?items.slice(0,200).map(i=>`<div class="snip"><div class="row sp"><span class="row"><span class="tag">${esc((Object.hasOwn(TL,i.t)?TL[i.t]:"—"))}</span>${+i.r?`<span class="tag">${esc(i.r)}/5</span>`:""}</span><span class="xs muted">${esc(new Date(+i.ts||0).toLocaleString(lang()==="en"?"en-US":"es-MX"))}</span></div><p>${esc(i.m)}</p>${i.c&&i.e?`<p class="xs muted">${esc(x("Contacto: ","Contact: "))}${esc(i.e)}</p>`:""}</div>`).join(""):`<p class="muted">${esc(x("Aún no hay feedback.","No feedback yet."))}</p>`;
@@ -1382,6 +1776,7 @@ const A={
  stage:b=>{const v=b.dataset.v;if(!RC.STAGES[v])return;if(S.r.stage!==v)S.r={stage:v,a:{},f:S.r.f||{}};save();keepScroll(render)},
  pick:b=>{const k=b.dataset.k,v=b.dataset.v;
   if(k.startsWith("fb.")){FB[k.slice(3)]=v;keepScroll(render);return}
+  if(k==="prof.lvl"&&$("#onb")){S.prof.lvl=["new","mid","sr"].includes(v)?v:"";save();$$('#onb [data-k="prof.lvl"]').forEach(z=>z.setAttribute("aria-pressed",z.dataset.v===S.prof.lvl));return}
   if(k==="goal"){S.goal=v;save();const o=$("#onb");if(o){$$('#onb [data-k="goal"]').forEach(z=>z.setAttribute("aria-pressed",z.dataset.v===v));return}keepScroll(render);return}
   setPath(k,v);
   if(k.startsWith("m.a.")&&S.m.a.what&&S.m.a.pop&&S.m.a.risk){const R=MREC[S.m.a.risk];S.m.cl=R.cl;S.m.me=R.me;S.m.N=POP[S.m.a.pop]}
@@ -1457,6 +1852,16 @@ const A={
  cmpclear:()=>{CMP=[];render()},
  dloff:()=>downloadOffline(),
  getapp:(b)=>openGetApp(b&&b.dataset?b.dataset.v:""),
+ path:b=>choosePath(b.dataset.v,b.dataset.w),
+ edusel:b=>{const v=b.dataset.v;if(!Object.hasOwn(RC.SV,v))return;EDU_SEL=v;const o=$("#edubody");if(o){const inTab=b.getAttribute("role")==="tab";o.innerHTML=eduBody();const f=$(`#edubody [data-act="edusel"][data-v="${v}"]${inTab?'[role="tab"]':".eh"}`);if(f)f.focus({preventScroll:true})}},
+ needsel:b=>{NEED_SEL=NEED_SEL===b.dataset.v?"":b.dataset.v;keepScroll(render);const d=$("#needdet");if(d&&NEED_SEL){d.scrollIntoView({behavior:RM()?"auto":"smooth",block:"nearest"});d.focus({preventScroll:true})}},
+ leadneed:b=>{const v=b.dataset.v;S.lead.need=[...RC.NEEDS.map(n=>n.id),"otro"].includes(v)?v:"";save();LEAD_DONE=null;if(location.hash==="#propuesta")render();else location.hash="propuesta"},
+ offer:()=>openOffer(),
+ ofgo:()=>{closeSheet(true);LEAD_DONE=null;if(location.hash==="#propuesta")render();else location.hash="propuesta"},
+ ldata:b=>{const v=b.dataset.v;if(!RC.LEADQ.data.some(o=>o[0]===v))return;let a=(S.lead.data||"").split(",").filter(Boolean);if(v==="nada")a=a.includes("nada")?[]:["nada"];else{a=a.filter(z=>z!=="nada");a=a.includes(v)?a.filter(z=>z!==v):[...a,v]}S.lead.data=a.join(",");save();keepScroll(render)},
+ leadcopy:()=>{if(LEAD_DONE&&LEAD_DONE.txt)copy(LEAD_DONE.txt,x("Brief copiado","Brief copied"))},
+ leadtxt:()=>{if(LEAD_DONE&&LEAD_DONE.txt)download("brief-research-compass.txt",LEAD_DONE.txt,"text/plain")},
+ leadnew:()=>{LEAD_DONE=null;LEAD_T0=0;render();window.scrollTo(0,0)},
  pwainstall:async()=>{const e=PWA.ev;if(!e)return;PWA.ev=null;try{await e.prompt();const r=await e.userChoice;if(r&&r.outcome==="accepted")PWA.inst=true}catch(err){}refreshGetApp()},
  copylink:()=>{const l=appLink();if(l)copy(l,x("Enlace copiado: ábrelo en tu celular","Link copied: open it on your phone"))},
  install:()=>{if(!CAP.desk)return;CAP.desk.install.request().then(r=>{if(r==="installed"){CAP.inst="installed";toast(x("Instalando la app…","Installing the app…"))}else if(r==="failed")toast(x("No se pudo instalar","Couldn't install"));render()}).catch(()=>toast(x("No se pudo instalar","Couldn't install")))},
@@ -1471,7 +1876,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(
  try{A[b.dataset.act](b,e)}catch(err){console.error(err);toast(x("Algo falló; intenta de nuevo","Something failed; try again"))}
  if(sel)requestAnimationFrame(()=>{const a=document.activeElement;if(!a||a===document.body||!document.contains(b)){const n=document.querySelector(sel);if(n&&!a?.closest?.("#layer .sheet,#onb"))n.focus({preventScroll:true})}})});
 document.addEventListener("focusin",e=>{if(e.target.dataset&&e.target.dataset.sel)try{e.target.select()}catch(err){}});
-const live={bq:()=>{const o=$("#bq");if(o)o.innerHTML=bqHTML()},cost:()=>{const o=$("#costout");if(o)o.innerHTML=costOut()},samp:()=>{const o=$("#sampout");if(o)o.innerHTML=sampOut()}};
+const live={lead:()=>{const o=$("#ldprog");if(o)o.innerHTML=leadProg()},bq:()=>{const o=$("#bq");if(o)o.innerHTML=bqHTML()},cost:()=>{const o=$("#costout");if(o)o.innerHTML=costOut()},samp:()=>{const o=$("#sampout");if(o)o.innerHTML=sampOut()}};
 document.addEventListener("input",e=>{const t=e.target;
  if(t.id==="sq"){drawSearch();return}
  if(e.isComposing)return;
@@ -1481,6 +1886,7 @@ document.addEventListener("input",e=>{const t=e.target;
  if(t.dataset.pf){setPollField(t);return}
  if(t.dataset.fi&&AN){const[g,k]=t.dataset.fi.split(":");let f=AN.fi.find(z=>z.tag===g);if(!f){f={tag:g};AN.fi.push(f)}f[k]=cut(t.value,800);if(!S.ck.finding&&(k==="f"||k==="i")){S.ck.finding=1;save()}anTouch();return}
  if(t.dataset.fb){const k=t.dataset.fb;if(k==="c"){FB.c=t.checked;keepScroll(render);return}FB[k]=cut(t.value,k==="m"?1500:120);return}
+ if(t.id==="ld-ok"){S.lead.ok=t.checked?"1":"";save();live.lead();return}
  if(t.dataset.ck){S.ck[t.dataset.ck]=t.checked?1:0;save();return}
  if(t.dataset.sec&&(t.dataset.sec==="ai"||t.dataset.sec==="red")){S.sec[t.dataset.sec]=!!t.checked;save();toast(t.checked?x("Activado","On"):x("Desactivado","Off"));return}
  if(t.dataset.cmp!=null){const n=t.dataset.cmp;if(t.checked){if(CMP.length>=3){t.checked=false;toast(x("Compara hasta 3 herramientas","Compare up to 3 tools"));return}CMP.push(n)}else CMP=CMP.filter(z=>z!==n);keepScroll(render);return}
@@ -1491,6 +1897,7 @@ document.addEventListener("change",e=>{const t=e.target;
  if(t.id==="an-ft"){ANF.tag=t.value;ANF.n=60;render()}if(t.id==="an-fp"){ANF.p=t.value;ANF.n=60;render()}
 });
 document.addEventListener("submit",e=>{e.preventDefault();const f=e.target;
+ if(f.id==="leadf"){sendLead();return}
  if(f.id==="svy"){const age=$("#sv-age").value,job=$("#sv-job").value,ok=$("#sv-ok").value;if(!age||!job||!ok)return;S.survey={age:cut(age,10),job:cut(job,10),contact:ok==="si"?"si":"no",at:ymd(new Date())};save();sendProfile();render();toast(x("¡Gracias! Lo tomaremos en cuenta","Thanks! We'll take it into account"))}
  if(f.id==="sform"){const who=cut($("#s-who").value.trim(),80),date=$("#s-date").value,time=$("#s-time").value,link=($("#s-link").value||"").trim();if(!who||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!/^\d{2}:\d{2}$/.test(time))return;if(link&&!isHttps(link)){toast(x("El link debe empezar con https://","The link must start with https://"));return}if(S.sessions.length>=200){toast(x("Máximo 200 sesiones","200 sessions max"));return}
   const tk=Object.hasOwn(SESST,$("#s-tipo").value)?$("#s-tipo").value:"int";S.sessions.push({id:rid(),who,date,time,dur:clampN($("#s-dur").value,10,240),tipo:L(SESST[tk]),tk,link:cut(link,300)});save();render();toast(x("Sesión agregada; la verás en Inicio","Session added; you'll see it on Home"))}
