@@ -469,6 +469,7 @@ function render(){
  try{html=r.startsWith("sondeo-")?vRespond(r.slice(7)):VIEWS[r]()}catch(e){console.error(e);html=`<div class="warn">${esc(x("Algo falló al mostrar esta sección. Vuelve a Inicio.","Something failed showing this section. Go back Home."))}</div>`}
  $("#view").innerHTML=html;
  if(r!==lastRoute){lastRoute=r;window.scrollTo(0,0)}
+ trackView(r);
  after(r);
  if((!S.onb||SHOW_START)&&!r.startsWith("sondeo-"))onboarding();
 }
@@ -769,7 +770,7 @@ AFTER.necesito=function(){
  if(!OFFER_PENDING)return;OFFER_PENDING=false;
  setTimeout(()=>{if(route()==="necesito"&&!SHEET&&!$("#onb"))openOffer()},RM()?0:450);
 };
-function openOffer(){
+function openOffer(){track("oferta_vista");
  OFFER_SEEN=true;
  openSheet(`<div class="offer stack l"><div class="ofh"><div class="row sp nw" style="align-items:flex-start"><span class="ofbadge">${ic("gift",16)} ${esc(x("Oportunidad · sin compromiso","Opportunity · no commitment"))}</span><button class="ib ofx" data-act="close" aria-label="${esc(x("Cerrar","Close"))}">${ic("x",20)}</button></div>
   <div class="row nw" style="gap:14px;align-items:center">${appPic(64)}<h2>${esc(x("Déjanos tu reto. Te enviamos una propuesta de investigación en 24 horas.","Leave us your challenge. We'll send you a research proposal in 24 hours."))}</h2></div></div>
@@ -866,7 +867,7 @@ async function sendLead(){
    const body={items:Array.isArray(d.items)?d.items.slice(-20):[],leads};if(d.profile&&typeof d.profile==="object")body.profile=d.profile;await ref.set(body);via="db"}catch(e){}}
  if(!via){const r=await sendForm(x("Nuevo brief: ","New brief: ")+(n?L_(n.n):x("Otro reto","Other challenge"))+" · "+cut(L.name||"",40),{name:L.name,email:L.email,replyto:L.email,message:txt,reto:n?L_(n.n):"otro",empresa:L.co||"",telefono:L.phone||""});if(r==="ok")via="mail";else if(r==="fail"){if(btn){btn.disabled=false;btn.textContent=x("Enviar y recibir mi propuesta","Send and get my proposal")}if(out)out.innerHTML=`<div class="warn"><span>${esc(x("No pudimos enviarlo. Revisa tu conexión e inténtalo de nuevo.","We couldn't send it. Check your connection and try again."))}</span></div>`;return}}
  if(!via){try{navigator.clipboard.writeText(txt).catch(()=>{})}catch(e){}via="li";try{const w=window.open(RC.AUTHOR.url,"_blank","noopener,noreferrer");if(w)w.opener=null}catch(e){}}
- S.ld.n++;LEAD_DONE={name:cut((L.name||"").trim().split(/\s+/)[0],40),email:cut(L.email||"",120),via,txt};
+ S.ld.n++;track("brief_enviado",{via});LEAD_DONE={name:cut((L.name||"").trim().split(/\s+/)[0],40),email:cut(L.email||"",120),via,txt};
  const keep={name:L.name,co:L.co,email:L.email,phone:L.phone,role:L.role,ok:L.ok};S.lead=keep;save();render();window.scrollTo(0,0);
 }
 
@@ -1441,7 +1442,7 @@ function splitText(raw,skipMod){
  return out.filter(s=>s.length>=20).map(s=>cut(s,700));
 }
 async function anOpen(id){const a=await anLoad(id);if(!a){toast(x("No se encontró el análisis","Analysis not found"));S.sub.an="";save();render();return}AN=a;ANF={tag:"",p:"",q:"",n:60};S.sub.an=id;save();render()}
-async function anCreate(name){
+async function anCreate(name){track("analisis_creado");
  if(S.ans.length>=50){toast(x("Máximo 50 análisis: borra alguno","50 analyses max: delete one"));return}
  const a={id:rid(),name:cut(name||x("Análisis sin título","Untitled analysis"),120),ts:Date.now(),parts:[],tags:[],sn:[],fi:[],ai:null};
  if(!(await anSave(a)))return;S.ans.unshift({id:a.id,name:a.name,ts:a.ts});AN=a;S.sub.an=a.id;S.sub.ant="src";save();render();
@@ -1646,11 +1647,11 @@ async function sendFeedback(){
  const item={t:["idea","bug","love","otro"].includes(FB.t)?FB.t:"otro",r:clampN(FB.r,0,5),m,c:!!FB.c,e:FB.c?cut(FB.e,120):"",ts:Date.now(),lang:S.lang};
  if(CL.db&&CL.uid){try{const ref=CL.db.doc("feedback/"+CL.uid);const s=await ref.get();const d=s.exists?s.data():{};const items=(Array.isArray(d.items)?d.items:[]).slice(-19);items.push(item);
    const body={items};if(d.profile&&typeof d.profile==="object")body.profile=d.profile;await ref.set(body);
-   S.fb.n++;save();FB={t:"idea",r:0,m:"",c:false,e:""};render();toast(x("¡Gracias! Recibimos tu feedback","Thanks! We got your feedback"));return}catch(e){}}
+   S.fb.n++;save();FB={t:"idea",r:0,m:"",c:false,e:""};render();track("feedback_enviado");toast(x("¡Gracias! Recibimos tu feedback","Thanks! We got your feedback"));return}catch(e){}}
  if(noCloud()){const tl={idea:["Idea","Idea"],bug:["Algo falla","Something's broken"],love:["Me encanta","I love it"],otro:["Otro","Other"]}[item.t];
   const txt="Research Compass · "+L(tl)+(item.r?" · "+item.r+"/5":"")+"\n\n"+m;
   if(formOn()){const b=$('[data-act="fbsend"]');if(b){b.disabled=true;b.textContent=x("Enviando…","Sending…")}const r=await sendForm("Feedback · "+L(tl)+(item.r?" · "+item.r+"/5":""),{message:txt,tipo:L(tl),utilidad:item.r||"",idioma:S.lang,...(item.c&&item.e?{email:item.e,replyto:item.e}:{})});
-   if(r==="ok"){S.fb.n++;save();FB={t:"idea",r:0,m:"",c:false,e:""};render();toast(x("¡Gracias! Recibimos tu feedback","Thanks! We got your feedback"));return}
+   if(r==="ok"){S.fb.n++;save();FB={t:"idea",r:0,m:"",c:false,e:""};render();track("feedback_enviado");toast(x("¡Gracias! Recibimos tu feedback","Thanks! We got your feedback"));return}
    if(b){b.disabled=false;b.textContent=x("Enviar feedback","Send feedback")}if(out)out.innerHTML=`<div class="warn"><span>${esc(x("No pudimos enviarlo. Revisa tu conexión e inténtalo de nuevo.","We couldn't send it. Check your connection and try again."))}</span></div>`;return}
   try{navigator.clipboard.writeText(txt).catch(()=>{})}catch(e){}
   S.fb.n++;save();
@@ -1738,7 +1739,8 @@ VIEWS.seguridad=function(){
   ${chk(true,x("Límites anti-abuso","Anti-abuse limits"),x("Límites de longitud y de envíos por día.","Length and daily send limits."))}</div></section>
  <div class="stack l"><section class="card"><h2>${esc(x("Tú decides","You decide"))}</h2><div style="margin-top:6px">
   ${tog("red",x("Ocultar datos personales al subir","Hide personal data on upload"),x("Quita correos, teléfonos, tarjetas e identificaciones de las transcripciones.","Removes emails, phones, cards and IDs from transcripts."))}
-  ${tog("ai",x("Permitir funciones de IA","Allow AI features"),x("Si lo apagas, ningún texto se envía a la IA.","If you turn it off, no text is sent to AI."))}</div></section>
+  ${tog("ai",x("Permitir funciones de IA","Allow AI features"),x("Si lo apagas, ningún texto se envía a la IA.","If you turn it off, no text is sent to AI."))}
+  <label class="li" style="cursor:pointer"><span class="bd"><b>${esc(x("Medición anónima de uso","Anonymous usage measurement"))}</b><br><span class="small muted">${esc(x("Solo en la página pública: cuenta qué pantallas y botones se usan, sin cookies, sin nombres y sin nada de lo que escribes. Nos ayuda a ver dónde se atora la gente.","Public site only: counts which screens and buttons get used, with no cookies, no names and nothing you type. It shows us where people get stuck."))}</span></span><input type="checkbox" role="switch" data-anopt="1"${umOff()?"":" checked"}></label></div></section>
  <section class="card stack"><h2>${esc(x("Tus datos","Your data"))}</h2><div class="row"><button class="btn" data-act="export">${esc(x("Exportar todo","Export everything"))}</button><a class="btn" href="#ajustes">${esc(x("Permisos y borrar datos","Permissions and delete data"))}</a></div></section>
  <section class="card stack"><h3>${esc(x("¿Viste algo raro?","Noticed something off?"))}</h3><p class="small muted">${esc(x("Si encuentras un problema de seguridad o tienes cualquier duda, escríbeme.","If you find a security issue or have any question, message me."))}</p>${liLink("btn sm pri",ic("link",16)+" "+esc(x("Contactar por LinkedIn","Contact on LinkedIn")))}</section></div></div>`;
 };
@@ -2006,8 +2008,30 @@ document.addEventListener("submit",e=>{const f=e.target;if(f.id!=="amf")return;e
  const ta=$("#am-t"),ev=$("#am-ev"),t=cut((ta&&ta.value||"").replace(/\s+/g," ").trim(),200);
  if(t.length<6){toast(x("Escribe la creencia completa","Write the full belief"));if(ta)ta.focus();return}
  if(S.am.it.length>=40){toast(x("Máximo 40 supuestos: prioriza","40 assumptions max: prioritise"));return}
- S.am.it.push({t,ty:AMF.ty,imp:AMF.imp,ev:cut((ev&&ev.value||"").trim(),120)});save();keepScroll(render);
+ S.am.it.push({t,ty:AMF.ty,imp:AMF.imp,ev:cut((ev&&ev.value||"").trim(),120)});track("supuesto_agregado",{tipo:AMF.ty});save();keepScroll(render);
  const n=$("#am-t");if(n)n.focus({preventScroll:true});toast(x("Supuesto agregado","Assumption added"))},true);
+
+/* ===== 07c · Medición anónima (Umami, solo en la página pública) ===== */
+const UMAMI_ID="e45dd367-5bbd-4d96-b537-901c6bb58746",UMAMI_HOST="calgugo-prog.github.io",ANK="rc-noan";
+const umOff=()=>{try{return localStorage.getItem(ANK)==="1"}catch(e){return false}};
+const umOn=()=>location.hostname===UMAMI_HOST&&!umOff();
+let ANQ=[];
+function umLoad(){if(!umOn()||$("#umami"))return;const s=document.createElement("script");s.id="umami";s.defer=true;s.src="https://cloud.umami.is/script.js";
+ s.setAttribute("data-website-id",UMAMI_ID);s.setAttribute("data-auto-track","false");s.setAttribute("data-domains",UMAMI_HOST);s.setAttribute("data-do-not-track","true");
+ s.onload=()=>{const q=ANQ;ANQ=[];q.forEach(f=>f())};document.head.appendChild(s)}
+function umSend(f){if(!umOn())return;if(window.umami&&typeof window.umami.track==="function"){try{f()}catch(e){}}else if(ANQ.length<40)ANQ.push(f)}
+/* solo nombres de evento y propiedades cortas y fijas: nunca texto escrito por la persona */
+function track(ev,p){const safe={};if(p)for(const[k,v]of Object.entries(p)){if(/^[a-z]{1,12}$/.test(k)&&(typeof v==="number"||/^[a-z0-9_-]{1,24}$/i.test(String(v))))safe[k]=v}
+ umSend(()=>window.umami.track(ev,Object.assign({lang:S.lang,v:RC.VERSION},safe)))}
+let ANLAST="";
+function trackView(r){if(r===ANLAST)return;ANLAST=r;umSend(()=>window.umami.track(p=>Object.assign({},p,{url:"/"+(r&&r!=="inicio"&&!r.startsWith("sondeo-")?r:r&&r.startsWith("sondeo-")?"sondeo":""),title:"Research Compass"})))}
+const ANACT={path:b=>["inicio_camino",{camino:b.dataset.v}],obdone:()=>["inicio_saltar"],offer:()=>["oferta_abierta",{origen:"boton"}],ofgo:()=>["oferta_acepta"],
+ method:b=>["metodo_abierto",{id:b.dataset.v}],kit:b=>["kit_ficha",{id:b.dataset.v}],kcopy:b=>["plantilla_copiada",{id:b.dataset.v}],kdl:b=>["plantilla_descargada",{id:b.dataset.v}],kdlall:()=>["plantillas_todas"],
+ ktool:b=>["herramienta",{t:b.dataset.v}],needsel:b=>["reto_elegido",{id:b.dataset.v}],pnew:()=>["sondeo_creado"],getapp:()=>["descarga_abierta"],pwainstall:()=>["app_instalar"],dloff:()=>["zip_descargado"],
+ home:()=>["logo_inicio"],lang:b=>["idioma",{l:b.dataset.v}],search:()=>["buscador"],fbsend:()=>["feedback_intento"],copylink:()=>["link_copiado"],amex:()=>["supuestos_ejemplo"],rreset:()=>["research_reinicio"]};
+function trackAct(act,b){const f=ANACT[act];if(!f)return;try{const[e,p]=f(b);track(e,p)}catch(err){}}
+document.addEventListener("change",e=>{const t=e.target;if(t.dataset&&t.dataset.anopt!=null){try{if(t.checked)localStorage.removeItem(ANK);else localStorage.setItem(ANK,"1")}catch(err){}toast(t.checked?x("Medición anónima activada","Anonymous measurement on"):x("Medición desactivada en este dispositivo","Measurement off on this device"));if(t.checked)umLoad()}});
+let ANBRIEF=false;document.addEventListener("input",e=>{if(!ANBRIEF&&e.target.closest&&e.target.closest("#leadf")){ANBRIEF=true;track("brief_iniciado")}});
 
 /* ===== 08 · eventos y arranque ===== */
 function setPath(path,v){const k=path.split(".");if(k.some(s=>!SAFEK.test(s)))return;let o=S;for(let i=0;i<k.length-1;i++){if(typeof o[k[i]]!=="object"||o[k[i]]===null)o[k[i]]={};o=o[k[i]]}o[k[k.length-1]]=v}
@@ -2134,6 +2158,7 @@ A.home=(b,e)=>{if(e)e.preventDefault();goHome()};
 Object.assign(A,KIT_ACTS);
 document.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(!b||!Object.hasOwn(A,b.dataset.act))return;if(b.tagName==="BUTTON"||b.tagName==="rect")e.preventDefault();const sel=focusSel(b);
  try{A[b.dataset.act](b,e)}catch(err){console.error(err);toast(x("Algo falló; intenta de nuevo","Something failed; try again"))}
+ trackAct(b.dataset.act,b);
  if(sel)requestAnimationFrame(()=>{const a=document.activeElement;if(!a||a===document.body||!document.contains(b)){const n=document.querySelector(sel);if(n&&!a?.closest?.("#layer .sheet,#onb"))n.focus({preventScroll:true})}})});
 document.addEventListener("focusin",e=>{if(e.target.dataset&&e.target.dataset.sel)try{e.target.select()}catch(err){}});
 const live={lead:()=>{const o=$("#ldprog");if(o)o.innerHTML=leadProg()},bq:()=>{const o=$("#bq");if(o)o.innerHTML=bqHTML()},cost:()=>{const o=$("#costout");if(o)o.innerHTML=costOut()},samp:()=>{const o=$("#sampout");if(o)o.innerHTML=sampOut()}};
@@ -2185,7 +2210,7 @@ setInterval(()=>{tick();const m=new Date().getMinutes();if(m!==lastMin){lastMin=
  SHOW_START=true;
  if(h){try{history.replaceState(null,"",location.pathname+location.search)}catch(e){location.hash="inicio"}}
 })();
-applyLang();initPWA();render();initCaps();initCloud().then(()=>loadConfig());
+applyLang();initPWA();umLoad();render();initCaps();initCloud().then(()=>loadConfig());
 if(/^#(descargar|download|instalar|install)$/.test(location.hash))setTimeout(()=>{if(!$("#layer .sheet"))openGetApp()},900);
 
 }
