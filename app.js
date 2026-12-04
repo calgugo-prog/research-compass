@@ -2016,9 +2016,9 @@ const UMAMI_ID="e45dd367-5bbd-4d96-b537-901c6bb58746",UMAMI_HOST="calgugo-prog.g
 const umOff=()=>{try{return localStorage.getItem(ANK)==="1"}catch(e){return false}};
 const umOn=()=>location.hostname===UMAMI_HOST&&!umOff();
 let ANQ=[];
-function umLoad(){if(!umOn()||$("#umami"))return;const s=document.createElement("script");s.id="umami";s.defer=true;s.src="https://cloud.umami.is/script.js";
+function umLoad(){if(!umOn()||$("#rc-umami"))return;const s=document.createElement("script");s.id="rc-umami";s.defer=true;s.src="https://cloud.umami.is/script.js";
  s.setAttribute("data-website-id",UMAMI_ID);s.setAttribute("data-auto-track","false");s.setAttribute("data-domains",UMAMI_HOST);s.setAttribute("data-do-not-track","true");
- s.onload=()=>{const q=ANQ;ANQ=[];q.forEach(f=>f())};document.head.appendChild(s)}
+ s.onload=()=>{let n=0;const go=()=>{if(window.umami&&typeof window.umami.track==="function"){const q=ANQ;ANQ=[];q.forEach(f=>{try{f()}catch(e){}})}else if(n++<20)setTimeout(go,250)};go()};document.head.appendChild(s)}
 function umSend(f){if(!umOn())return;if(window.umami&&typeof window.umami.track==="function"){try{f()}catch(e){}}else if(ANQ.length<40)ANQ.push(f)}
 /* solo nombres de evento y propiedades cortas y fijas: nunca texto escrito por la persona */
 function track(ev,p){const safe={};if(p)for(const[k,v]of Object.entries(p)){if(/^[a-z]{1,12}$/.test(k)&&(typeof v==="number"||/^[a-z0-9_-]{1,24}$/i.test(String(v))))safe[k]=v}
