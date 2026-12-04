@@ -29,7 +29,7 @@ function sanitize(src){
  for(const k of ["lang","name","goal","goalTxt","calendly"])if(typeof src[k]==="string")d[k]=cut(src[k],k==="goalTxt"?300:200);
  if(d.lang!=="en")d.lang="es";
  for(const k of ["onb","ckHide","seed"])if(typeof src[k]==="number")d[k]=src[k];
- d.ck=cleanFlat(src.ck,10);d.sub=cleanFlat(src.sub,30);d.brief=cleanFlat(src.brief,4000);
+ d.ck=cleanFlat(src.ck,10);d.sub={};/* al abrir, cada sección empieza desde su portada */d.brief=cleanFlat(src.brief,4000);
  if(src.survey&&typeof src.survey==="object")d.survey=cleanFlat(src.survey,200);
  if(src.r){d.r.stage=["antes","durante","despues"].includes(src.r.stage)?src.r.stage:"";d.r.a=cleanFlat(src.r.a,20);d.r.f=cleanFlat(src.r.f,20)}
  const c=cleanFlat(src.cost,20);Object.assign(d.cost,c);
@@ -453,7 +453,7 @@ function hub(r){const t=TABOF[r],h=HUBS[t];if(!h)return"";if(r==="supuestos")r="
 const head=(r,t,s)=>`${hub(r)}<header class="stack" style="gap:8px"><h1>${t}</h1>${s?`<p class="muted" style="max-width:62ch;font-size:17px">${s}</p>`:""}</header>`;
 function shell(r){
  const ini=esc((S.name||"").trim().slice(0,1).toUpperCase()||"·");
- $("#top").innerHTML=`<a class="brand" href="#inicio" aria-label="Research Compass">${appPic(32)}<span>Research Compass</span></a>
+ $("#top").innerHTML=`<a class="brand" href="#inicio" data-act="home" aria-label="${esc(x("Research Compass: volver al inicio","Research Compass: back to home"))}">${appPic(32)}<span>Research Compass</span></a>
  <button class="ib" data-act="search" aria-label="${esc(x("Buscar","Search"))}">${ic("search",20)}</button>
  <div class="lang" role="group" aria-label="${esc(x("Idioma","Language"))}"><button data-act="lang" data-v="es" aria-pressed="${S.lang==="es"}">ES</button><button data-act="lang" data-v="en" aria-pressed="${S.lang==="en"}">EN</button></div>
  <a class="av" href="#ajustes" aria-label="${esc(x("Perfil y ajustes","Profile and settings"))}">${ini}</a>`;
@@ -470,7 +470,7 @@ function render(){
  $("#view").innerHTML=html;
  if(r!==lastRoute){lastRoute=r;window.scrollTo(0,0)}
  after(r);
- if(!S.onb&&!r.startsWith("sondeo-"))onboarding();
+ if((!S.onb||SHOW_START)&&!r.startsWith("sondeo-"))onboarding();
 }
 let renderLater=false;
 function safeRender(){const a=document.activeElement;if(a&&a.closest&&a.closest("#view")&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)){renderLater=true;return}render()}
@@ -612,6 +612,8 @@ function creditCard(){return `<section class="card row" style="gap:16px;align-it
  <div class="row">${liLink("btn sm pri",ic("link",16)+" LinkedIn")}<a class="btn sm" href="#seguridad">${ic("lock",16)} ${esc(x("Tus datos están protegidos","Your data is protected"))}</a></div>
  <p class="small muted" style="flex-basis:100%">${esc(x("¿Dudas o ideas? Escríbeme por LinkedIn cuando quieras.","Questions or ideas? Message me on LinkedIn anytime."))}</p></section>`}
 /* ---- bienvenida (3 pantallas, se puede saltar y recuperar en Ajustes) ---- */
+/* pantalla de inicio con las dos opciones: sale en cada visita nueva (salvo enlaces compartidos) */
+let SHOW_START=false;
 function onboarding(){
  if($("#onb"))return;
  const goals=[["plan",["Planear un research","Plan a research"]],["survey",["Lanzar una encuesta","Launch a survey"]],["analyze",["Analizar hallazgos","Analyze findings"]],["learn",["Aprender UX research","Learn UX research"]]];
@@ -632,7 +634,7 @@ function onboarding(){
  {const b=$("#obnext");if(b)b.hidden=true}
  setTimeout(()=>{const b=$('#onb [data-act="path"]');if(b)b.focus({preventScroll:true})},50);
 }
-function obDone(){const n=$("#ob-name");if(n&&n.value.trim())S.name=cut(n.value.trim(),40);S.onb=1;save();const o=$("#onb");if(o)o.remove();$("#app").inert=false;$("#nav").inert=false;render()}
+function obDone(){SHOW_START=false;const n=$("#ob-name");if(n&&n.value.trim())S.name=cut(n.value.trim(),40);S.onb=1;save();const o=$("#onb");if(o)o.remove();$("#app").inert=false;$("#nav").inert=false;render()}
 
 /* ---- research ---- */
 function recommend(){
@@ -720,7 +722,7 @@ function plCtl(v){const m=RC.M.find(z=>z.id===PL.id);if(!m)return;
  drawStep()}
 
 /* ===== 03b · ruta "Necesito una investigación": necesidades, inquietudes, oferta y brief lite ===== */
-let OFFER_SEEN=false,LEAD_T0=0,LEAD_DONE=null,NEED_SEL="";
+let OFFER_SEEN=false,OFFER_PENDING=false,LEAD_T0=0,LEAD_DONE=null,NEED_SEL="";
 
 /* Selector de perfil reutilizable (bienvenida e Inicio) */
 function pathPicker(where){
@@ -729,9 +731,10 @@ function pathPicker(where){
  return `<div class="paths" role="group" aria-label="${esc(x("¿Qué te trae por aquí?","What brings you here?"))}">${o.map(p=>`<button class="pathc${S.prof.path===p[0]?" on":""}" data-act="path" data-v="${p[0]}" data-w="${where}" aria-pressed="${S.prof.path===p[0]}"><span class="pi pi-${p[0]}">${ic(p[1],24)}</span><span class="pt"><b>${esc(L(p[2]))}</b><span>${esc(L(p[3]))}</span></span>${ic("arrow",20)}</button>`).join("")}</div>`;
 }
 function choosePath(v,where){
- if(!["need","do"].includes(v))return;S.prof.path=v;save();
+ if(!["need","do"].includes(v))return;S.prof.path=v;save();OFFER_PENDING=v==="need";
  if(where==="onb"){
   if(v==="need"){obDone();location.hash="necesito";return}
+  if(S.onb){obDone();if(location.hash&&location.hash!=="#inicio")location.hash="inicio";return}
   const sc=$("#slides");if(sc)sc.scrollTo({left:sc.clientWidth,behavior:RM()?"auto":"smooth"});
   $$('#onb [data-act="path"]').forEach(b=>{const on=b.dataset.v===v;b.setAttribute("aria-pressed",on);b.classList.toggle("on",on)});return}
  if(v==="need"){if(location.hash==="#necesito")render();else location.hash="necesito"}else{if(location.hash==="#research")render();else location.hash="research"}
@@ -763,12 +766,8 @@ VIEWS.necesito=function(){
  <p class="small muted">${esc(x("¿Prefieres hacer la investigación tú?","Would you rather run the research yourself?"))} <button class="lnk" data-act="path" data-v="do" data-w="need">${esc(x("Ir a la guía paso a paso","Go to the step-by-step guide"))}</button></p>`;
 };
 AFTER.necesito=function(){
- const s=$("#offerend");if(!s||OFFER_SEEN||!("IntersectionObserver" in window))return;
- const t0=Date.now();let vis=false,tm=0;
- const fire=()=>{if(OFFER_SEEN||!vis||SHEET||$("#onb")||route()!=="necesito")return;OFFER_SEEN=true;io.disconnect();clearTimeout(tm);openOffer()};
- const io=new IntersectionObserver(es=>{vis=es.some(e=>e.isIntersecting);if(!vis)return;
-  if(window.scrollY>150)setTimeout(fire,600);else{clearTimeout(tm);tm=setTimeout(fire,Math.max(600,12000-(Date.now()-t0)))}},{threshold:.6});
- io.observe(s);
+ if(!OFFER_PENDING)return;OFFER_PENDING=false;
+ setTimeout(()=>{if(route()==="necesito"&&!SHEET&&!$("#onb"))openOffer()},RM()?0:450);
 };
 function openOffer(){
  OFFER_SEEN=true;
@@ -2121,6 +2120,17 @@ const A={
 };
 function keepScroll(fn){const y=window.scrollY;fn();window.scrollTo(0,y)}
 function focusSel(b){if(b.tagName!=="BUTTON")return null;let s=`[data-act="${CSS.escape(b.dataset.act)}"]`;for(const k of ["k","v","q","g"])if(b.dataset[k]!=null)s+=`[data-${k}="${CSS.escape(b.dataset[k])}"]`;return s}
+/* logo: volver al inicio como la primera vez (sin repetir preguntas ya respondidas) */
+function goHome(){
+ if(SHEET)closeSheet(true);
+ if(AN){try{anSave(AN)}catch(e){}AN=null}
+ S.sub={};NEED_SEL="";LIBQ="";KAL_ALL=false;LEAD_DONE=null;OFFER_PENDING=false;
+ if(!S.prof.path)S.onb=0;
+ save();
+ if(location.hash&&location.hash!=="#inicio")location.hash="inicio";else render();
+ window.scrollTo(0,0);const v=$("#view");if(v)v.focus({preventScroll:true});
+}
+A.home=(b,e)=>{if(e)e.preventDefault();goHome()};
 Object.assign(A,KIT_ACTS);
 document.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(!b||!Object.hasOwn(A,b.dataset.act))return;if(b.tagName==="BUTTON"||b.tagName==="rect")e.preventDefault();const sel=focusSel(b);
  try{A[b.dataset.act](b,e)}catch(err){console.error(err);toast(x("Algo falló; intenta de nuevo","Something failed; try again"))}
@@ -2165,7 +2175,16 @@ AFTER.admin=()=>adminLoad();
 AFTER.ajustes=async()=>{if(!CAP.mcp)return;try{const r=await CAP.mcp.listTools();const m={};(r&&r.servers||[]).forEach(s=>{if(s&&typeof s.server==="string")m[s.server]=s.authStatus});const ch=JSON.stringify(m)!==JSON.stringify(MCPST);MCPST=m;if(ch&&route()==="ajustes")safeRender()}catch(e){}};
 let lastMin=new Date().getMinutes();
 setInterval(()=>{tick();const m=new Date().getMinutes();if(m!==lastMin){lastMin=m;deskTick();if(route()==="inicio"&&!SHEET)safeRender()}},1000);
-/* arranque */
+/* arranque: al abrir o recargar, siempre empieza en Inicio; solo se respetan los enlaces compartidos */
+(function bootRoute(){
+ try{if("scrollRestoration" in history)history.scrollRestoration="manual"}catch(e){}
+ const h=location.hash.slice(1);
+ if(/^sondeo-[0-9a-f]{2,400}-[a-z0-9]{8}$/.test(h)||/^(descargar|download|instalar|install)$/.test(h))return;
+ let nav="navigate";try{const n=performance.getEntriesByType("navigation")[0];if(n&&n.type)nav=n.type}catch(e){}
+ if(nav==="navigate"&&["kit","supuestos","necesito","propuesta"].includes(h))return;
+ SHOW_START=true;
+ if(h){try{history.replaceState(null,"",location.pathname+location.search)}catch(e){location.hash="inicio"}}
+})();
 applyLang();initPWA();render();initCaps();initCloud().then(()=>loadConfig());
 if(/^#(descargar|download|instalar|install)$/.test(location.hash))setTimeout(()=>{if(!$("#layer .sheet"))openGetApp()},900);
 
