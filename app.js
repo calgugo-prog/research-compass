@@ -21,7 +21,7 @@ const fmt=v=>(+v||0).toLocaleString(lang()==="en"?"en-US":"es-MX");
 /* ---- estado ---- */
 const DEF=()=>({v:2,lang:document.documentElement.getAttribute("data-deflang")==="en"?"en":"es",name:"",goal:"",goalTxt:"",onb:0,ckHide:0,ck:{},sub:{},survey:null,
  r:{stage:"",a:{},f:{}},brief:{},cost:{reg:"latam",sen:"mid",rate:35,part:8,hrs:1,inc:30,tools:100},
- m:{a:{},N:10000,cl:95,me:5,p:50,rr:20},rec:{a:{}},sessions:[],calendly:"",polls:[],sv:{a:{}},ans:[],recent:[],fb:{day:"",n:0},seed:0,sec:{ai:true,red:true},prof:{path:"",lvl:""},lead:{},ld:{day:"",n:0}});
+ m:{a:{},N:10000,cl:95,me:5,p:50,rr:20},rec:{a:{}},sessions:[],calendly:"",polls:[],sv:{a:{}},ans:[],recent:[],fb:{day:"",n:0},seed:0,sec:{ai:true,red:true},prof:{path:"",lvl:""},lead:{},ld:{day:"",n:0},am:{dec:"",it:[]}});
 const SAFEK=/^(?!__proto__$|constructor$|prototype$)[A-Za-z0-9_-]{1,40}$/;
 function cleanFlat(o,max=4000){const r={};if(!o||typeof o!=="object"||Array.isArray(o))return r;for(const k of Object.keys(o)){if(!SAFEK.test(k))continue;const v=o[k];if(typeof v==="string")r[k]=cut(v,max);else if(typeof v==="number"&&Number.isFinite(v))r[k]=v;else if(typeof v==="boolean")r[k]=v}return r}
 function sanitize(src){
@@ -42,6 +42,7 @@ function sanitize(src){
  if(Array.isArray(src.recent))d.recent=src.recent.filter(x=>typeof x==="string").slice(0,6).map(x=>cut(x,60));
  if(src.fb)d.fb=cleanFlat(src.fb,20);
  if(src.prof)d.prof=Object.assign(d.prof,cleanFlat(src.prof,10));if(src.lead)d.lead=cleanFlat(src.lead,1500);if(src.ld)d.ld=cleanFlat(src.ld,20);
+ if(src.am&&typeof src.am==="object"){if(typeof src.am.dec==="string")d.am.dec=cut(src.am.dec,200);if(Array.isArray(src.am.it))d.am.it=src.am.it.slice(0,40).map(a=>cleanFlat(a,200)).filter(a=>typeof a.t==="string"&&a.t.trim()).map(a=>({t:cut(a.t,200),ty:["des","via","fac","ada"].includes(a.ty)?a.ty:"des",imp:a.imp==="b"?"b":"a",ev:typeof a.ev==="string"?cut(a.ev,120):""}))}
  if(typeof src.ts==="number")d.ts=src.ts;
  if(src.sec&&typeof src.sec==="object"){if(typeof src.sec.ai==="boolean")d.sec.ai=src.sec.ai;if(typeof src.sec.red==="boolean")d.sec.red=src.sec.red}
  return whitelist(d);
@@ -444,11 +445,11 @@ function applyScene(svg,st,instant){
 
 /* ===== 02 · shell: router, navegación, hoja modal, buscador ===== */
 const TABS=[["inicio","home",["Inicio","Home"]],["research","research",["Research","Research"]],["encuestas","survey",["Encuestas","Surveys"]],["analisis","analysis",["Análisis","Analysis"]],["biblioteca","lib",["Biblioteca","Library"]]];
-const TABOF={inicio:"inicio",research:"research",brief:"research",muestra:"research",reclutar:"research",sondeos:"encuestas",encuestas:"encuestas",analisis:"analisis",biblioteca:"biblioteca",intro:"biblioteca",necesito:"inicio",propuesta:"inicio"};
-const HUBS={research:[["research",["Iniciar","Start"]],["brief",["Brief","Brief"]],["muestra",["Muestra","Sample"]],["reclutar",["Reclutar","Recruit"]]],encuestas:[["sondeos",["Sondeos rápidos","Quick polls"]],["encuestas",["Encuestas estándar","Standard surveys"]]]};
+const TABOF={inicio:"inicio",research:"research",brief:"research",muestra:"research",reclutar:"research",sondeos:"encuestas",encuestas:"encuestas",analisis:"analisis",biblioteca:"biblioteca",intro:"biblioteca",necesito:"inicio",propuesta:"inicio",kit:"research",supuestos:"research"};
+const HUBS={research:[["research",["Iniciar","Start"]],["kit",["Kit","Kit"]],["brief",["Brief","Brief"]],["muestra",["Muestra","Sample"]],["reclutar",["Reclutar","Recruit"]]],encuestas:[["sondeos",["Sondeos rápidos","Quick polls"]],["encuestas",["Encuestas estándar","Standard surveys"]]]};
 const VIEWS={};
 function route(){const h=location.hash.slice(1);if(/^sondeo-[0-9a-f]{2,400}-[a-z0-9]{8}$/.test(h))return h;return Object.hasOwn(VIEWS,h)?h:"inicio"}
-function hub(r){const t=TABOF[r],h=HUBS[t];if(!h)return"";return `<nav class="seg" aria-label="${esc(x("Secciones","Sections"))}">${h.map(([k,n])=>`<a href="#${k}"${k===r?' aria-current="page"':""}>${esc(L(n))}</a>`).join("")}</nav>`}
+function hub(r){const t=TABOF[r],h=HUBS[t];if(!h)return"";if(r==="supuestos")r="kit";return `<nav class="seg" aria-label="${esc(x("Secciones","Sections"))}">${h.map(([k,n])=>`<a href="#${k}"${k===r?' aria-current="page"':""}>${esc(L(n))}</a>`).join("")}</nav>`}
 const head=(r,t,s)=>`${hub(r)}<header class="stack" style="gap:8px"><h1>${t}</h1>${s?`<p class="muted" style="max-width:62ch;font-size:17px">${s}</p>`:""}</header>`;
 function shell(r){
  const ini=esc((S.name||"").trim().slice(0,1).toUpperCase()||"·");
@@ -493,8 +494,10 @@ const sheetTop=(t,sub)=>`<div class="row sp nw" style="align-items:flex-start;ma
 let SIDX=null;
 function sIndex(){
  if(SIDX)return SIDX;const I=[];
- const sec=[["necesito",["Necesito una investigación","I need research done"],"necesito negocio business lider leader product owner po emprendedor founder gerente manager reto challenge abandono adopcion validar idea evidencia"],["propuesta",["Pedir propuesta de investigación (24 h)","Request a research proposal (24 h)"],"propuesta proposal brief lite contratar hire cotizar quote 24 horas hours"],["research",["Iniciar un research","Start a research"],"duck pato etapa stage metodos methods"],["brief",["Brief y propuesta","Brief and proposal"],"brief stakeholder propuesta proposal costos costs grabar record"],["muestra",["Calculadora de muestra","Sample calculator"],"muestra sample size tamaño confianza margen"],["reclutar",["Reclutamiento y agenda","Recruiting and schedule"],"reclutar recruit agenda calendly calendario sesion screener moderador"],["sondeos",["Sondeos rápidos","Quick polls"],"sondeo poll pulso rapida"],["encuestas",["Encuestas estándar","Standard surveys"],"nps csat ces sus seq kano tars pmf encuesta survey"],["analisis",["Análisis de hallazgos","Findings analysis"],"analisis transcripcion transcript insight hallazgo finding affinity"],["biblioteca",["Biblioteca","Library"],"teorias principios herramientas lecturas metodos"],["intro",["Qué es UX research","What UX research is"],"intro aprender learn mitos myths insight"],["feedback",["Enviar feedback","Send feedback"],"feedback sugerencia idea problema"],["ajustes",["Privacidad y ajustes","Privacy and settings"],"privacidad privacy datos data borrar delete exportar idioma language conexiones connections"],["seguridad",["Controles de seguridad","Security controls"],"seguridad security proteccion protected privacidad ia ai datos"],["acerca",["Quién hizo la app","Who made the app"],"autor author creador creator linkedin contacto contact dudas"]];
+ const sec=[["necesito",["Necesito una investigación","I need research done"],"necesito negocio business lider leader product owner po emprendedor founder gerente manager reto challenge abandono adopcion validar idea evidencia"],["propuesta",["Pedir propuesta de investigación (24 h)","Request a research proposal (24 h)"],"propuesta proposal brief lite contratar hire cotizar quote 24 horas hours"],["research",["Iniciar un research","Start a research"],"duck pato etapa stage metodos methods"],["brief",["Brief y propuesta","Brief and proposal"],"brief stakeholder propuesta proposal costos costs grabar record"],["muestra",["Calculadora de muestra","Sample calculator"],"muestra sample size tamaño confianza margen"],["reclutar",["Reclutamiento y agenda","Recruiting and schedule"],"reclutar recruit agenda calendly calendario sesion screener moderador"],["sondeos",["Sondeos rápidos","Quick polls"],"sondeo poll pulso rapida"],["encuestas",["Encuestas estándar","Standard surveys"],"nps csat ces sus seq kano tars pmf encuesta survey"],["analisis",["Análisis de hallazgos","Findings analysis"],"analisis transcripcion transcript insight hallazgo finding affinity"],["biblioteca",["Biblioteca","Library"],"teorias principios herramientas lecturas metodos"],["intro",["Qué es UX research","What UX research is"],"intro aprender learn mitos myths insight"],["feedback",["Enviar feedback","Send feedback"],"feedback sugerencia idea problema"],["ajustes",["Privacidad y ajustes","Privacy and settings"],"privacidad privacy datos data borrar delete exportar idioma language conexiones connections"],["seguridad",["Controles de seguridad","Security controls"],"seguridad security proteccion protected privacidad ia ai datos"],["acerca",["Quién hizo la app","Who made the app"],"autor author creador creator linkedin contacto contact dudas"],["kit",["Kit del estudio","Study kit"],"kit plantillas templates fichas sheets ruta route plan consentimiento consent screener filtro readout presentacion repositorio repository"],["supuestos",["Mapa de supuestos","Assumption map"],"supuestos assumptions hipotesis hypotheses evidencia evidence riesgo risk apuesta bet bland"]];
  sec.forEach(([r,n,k])=>I.push({t:L(n),s:x("Sección","Section"),k,go:{r}}));
+ RC.KIT.forEach(k=>I.push({t:ftx(k.n),s:x("Kit del estudio · ","Study kit · ")+ftx(RC.KPH.find(p=>p.id===k.ph).n),k:ftx(k.w)+" "+k.g.map(ftx).join(" ")+" plantilla template kit",go:{kit:k.id}}));
+ [["lq",["Revisar preguntas sesgadas","Check leading questions"],"sesgo bias inducir leading guia guide encuesta survey preguntas questions"],["sev",["Calificar severidad (0–4)","Rate severity (0–4)"],"severidad severity nielsen usabilidad usability problema issue"],["ins",["Escribir un insight","Write an insight"],"insight hallazgo finding porque because sintesis synthesis"]].forEach(([t,n,k])=>I.push({t:L(n),s:x("Herramienta del kit","Kit tool"),k,go:{tool:t}}));
  RC.M.forEach(m=>I.push({t:L(m.n),s:x("Método · ","Method · ")+(m.k==="q"?x("cuali","qual"):m.k==="n"?x("cuanti","quant"):x("mixto","mixed")),k:L(m.d)+" "+m.t.join(" "),go:{m:m.id}}));
  Object.entries(RC.SV).forEach(([id,v])=>I.push({t:v.n+" · "+L(v.full),s:x("Encuesta estándar","Standard survey"),k:L(v.what),go:{r:"encuestas",sv:id}}));
  RC.TH.forEach(t=>I.push({t:L(t[1]),s:x("Teoría · ","Theory · ")+L(RC.TC[t[0]]),k:L(t[2])+" "+t[4],go:{r:"biblioteca",sub:"teo",q:L(t[1])}}));
@@ -521,7 +524,7 @@ function drawSearch(){
   const sug=[x("Card sorting","Card sorting"),"NPS",x("Entrevistas","Interviews"),x("Sesgo de confirmación","Confirmation bias"),"Maze",x("Tamaño de muestra","Sample size")];
   ul.innerHTML=(S.recent.length?`<li role="presentation" class="xs muted" style="cursor:default">${esc(x("Recientes","Recent"))}</li>`+S.recent.map(r=>`<li role="option" data-act="sfill" data-v="${esc(r)}">${ic("search",18)}<span>${esc(r)}</span></li>`).join(""):"")+`<li role="presentation" class="xs muted" style="cursor:default">${esc(x("Prueba con","Try"))}</li>`+sug.map(r=>`<li role="option" data-act="sfill" data-v="${esc(r)}">${ic("spark",18)}<span>${esc(r)}</span></li>`).join("");
   $("#sq").removeAttribute("aria-activedescendant");return}
- ul.innerHTML=SRES.length?SRES.map((it,k)=>`<li role="option" id="so${k}" aria-selected="${k===SSEL}" data-act="sgo" data-k="${k}"><span class="tile" style="width:36px;height:36px;border-radius:12px;background:var(--surf);display:grid;place-items:center;flex:none">${ic(it.go.m?"research":it.go.sv?"survey":it.go.q?"lib":"arrow",18)}</span><span style="flex:1"><b style="font-weight:600">${hl(it.t,q)}</b><br><span class="xs muted">${esc(it.s)}</span></span></li>`).join(""):`<li class="muted" style="cursor:default">${esc(x("Sin resultados. Prueba otra palabra.","No results. Try another word."))}</li>`;
+ ul.innerHTML=SRES.length?SRES.map((it,k)=>`<li role="option" id="so${k}" aria-selected="${k===SSEL}" data-act="sgo" data-k="${k}"><span class="tile" style="width:36px;height:36px;border-radius:12px;background:var(--surf);display:grid;place-items:center;flex:none">${ic(it.go.m?"research":it.go.sv?"survey":it.go.kit?"doc":it.go.tool?"tool":it.go.q?"lib":"arrow",18)}</span><span style="flex:1"><b style="font-weight:600">${hl(it.t,q)}</b><br><span class="xs muted">${esc(it.s)}</span></span></li>`).join(""):`<li class="muted" style="cursor:default">${esc(x("Sin resultados. Prueba otra palabra.","No results. Try another word."))}</li>`;
  if(SSEL>=0)$("#sq").setAttribute("aria-activedescendant","so"+SSEL);
 }
 function sMove(d){if(!SRES.length)return;SSEL=(SSEL+d+SRES.length)%SRES.length;$$("#sres [role=option]").forEach((li,k)=>li.setAttribute("aria-selected",k===SSEL));$("#sq").setAttribute("aria-activedescendant","so"+SSEL);const el=$("#so"+SSEL);if(el)el.scrollIntoView({block:"nearest"})}
@@ -530,6 +533,8 @@ function sGo(k){
  if(q.trim()){S.recent=[cut(q.trim(),60),...S.recent.filter(r=>r!==q.trim())].slice(0,6);save()}
  closeSheet(true);const g=it.go;
  if(g.m){openMethod(g.m);return}
+ if(g.kit){openKit(g.kit);return}
+ if(g.tool){openTool(g.tool);return}
  if(g.sub)S.sub.lib=g.sub;
  if(g.q!=null)LIBQ=g.q;
  if(g.sv){S.sv.pick=g.sv;S.sub.sv="inst"}
@@ -569,7 +574,7 @@ VIEWS.inicio=function(){
  const up=upcoming(),now=new Date(),rec=recommend();
  const soon=up.find(s=>s.at-now<60*60e3);
  const al=soon?`<div class="alert" role="status">${ic("cal")}<div><b>${Math.round((soon.at-now)/60e3)<=0?esc(x("Sesión en curso","Session in progress")):esc(x("Tu sesión empieza en ","Your session starts in "))+(Math.round((soon.at-now)/60e3)<=0?"":Math.round((soon.at-now)/60e3)+" min")}</b><div class="small">${esc(soon.who)} · ${esc(sTipo(soon))} · ${esc(soon.time)}</div></div></div>`:"";
- const qa=[...(S.prof.path==="need"?[["necesito","case",["Mi reto","My challenge"]]]:[]),["research","research",["Nuevo research","New research"]],["brief","mic",["Brief por voz","Voice brief"]],["sondeos","poll",["Sondeo","Poll"]],["encuestas","survey",["Encuesta","Survey"]],["analisis","analysis",["Analizar","Analyze"]],["reclutar","cal",["Agendar","Schedule"]],["muestra","pie",["Muestra","Sample"]]];
+ const qa=[...(S.prof.path==="need"?[["necesito","case",["Mi reto","My challenge"]]]:[]),["research","research",["Nuevo research","New research"]],["kit","doc",["Kit del estudio","Study kit"]],["brief","mic",["Brief por voz","Voice brief"]],["sondeos","poll",["Sondeo","Poll"]],["encuestas","survey",["Encuesta","Survey"]],["analisis","analysis",["Analizar","Analyze"]],["reclutar","cal",["Agendar","Schedule"]],["muestra","pie",["Muestra","Sample"]]];
  const survey=!S.survey&&!noCloud()?`<section class="card stack" aria-labelledby="svh"><div class="row sp"><h2 id="svh">${esc(x("Cuéntanos de ti","Tell us about you"))}</h2><span class="tag">${esc(x("Solo una vez","Just once"))}</span></div>
  <p class="muted small">${esc(x("Tres preguntas para mejorar la app. Solo las ve el equipo de la app y usamos rangos generales.","Three questions to improve the app. Only the app team sees them, and we use broad ranges."))}</p>
  <form id="svy" class="grid2"><label>${esc(x("¿Qué edad tienes?","How old are you?"))}<select id="sv-age" required><option value="">${esc(x("Elige un rango","Pick a range"))}</option>${["18–24","25–34","35–44","45–54","55+"].map(v=>`<option>${v}</option>`).join("")}</select></label>
@@ -668,7 +673,7 @@ VIEWS.research=function(){
   <section class="card stack"><h3>${esc(x("Visión mixta recomendada","Recommended mixed approach"))}</h3><p>${esc(x("Empieza con ","Start with "))}<b>${esc(L(first[0].n))}</b>${esc(x(" y cruza con "," and cross it with "))}<b>${esc(L(first[1].n))}</b>. ${esc(x("Cada cifra necesita una voz que la explique y cada patrón cualitativo, una cifra que lo dimensione.","Every number needs a voice that explains it, and every qualitative pattern needs a number that sizes it."))}</p></section>
   <div class="cols"><section class="stack"><h2>${esc(x("Cualitativo · el porqué","Qualitative · the why"))}</h2>${rec.q.map(mCard).join("")}</section><section class="stack"><h2>${esc(x("Cuantitativo · el qué y cuánto","Quantitative · the what and how much"))}</h2>${rec.n.map(mCard).join("")}</section></div>
   <section class="soft stack"><h3>${esc(x("Con IA, con criterio","With AI, with judgment"))}</h3><p class="small">${esc({antes:x("Pide a la IA evidencia contraria y casos extremos, no que confirme tu hipótesis.","Ask AI for contrary evidence and edge cases, not to confirm your hypothesis."),durante:x("Usa IA para revisar tu guion y marcar preguntas que sugieren la respuesta.","Use AI to review your script and flag leading questions."),despues:x("Automatiza limpieza de transcripciones y datos personales, pero mantén a una persona cerca de los datos crudos en decisiones de alto riesgo.","Automate transcript cleanup and personal data removal, but keep a person close to raw data for high-stakes decisions.")}[S.r.stage])}</p></section>
-  <div class="row"><a class="btn pri" href="#brief">${esc(x("Dimensionar este research","Size this research"))} ${ic("arrow",18)}</a><a class="btn" href="#muestra">${esc(x("Calcular muestra","Calculate sample"))}</a><a class="btn" href="#reclutar">${esc(x("Reclutar","Recruit"))}</a><button class="btn" data-act="rreset">${esc(x("Empezar de nuevo","Start over"))}</button></div>`}
+  <div class="row"><a class="btn pri" href="#brief">${esc(x("Dimensionar este research","Size this research"))} ${ic("arrow",18)}</a><a class="btn" href="#muestra">${esc(x("Calcular muestra","Calculate sample"))}</a><a class="btn" href="#reclutar">${esc(x("Reclutar","Recruit"))}</a><a class="btn" href="#kit">${ic("doc",16)} ${esc(x("Plantillas del kit","Kit templates"))}</a><button class="btn" data-act="rreset">${esc(x("Empezar de nuevo","Start over"))}</button></div>`}
  else if(st)res=`<p class="muted">${esc(x("Responde las tres preguntas para ver tu recomendación.","Answer the three questions to see your recommendation."))}</p>`;
  return head("research",esc(x("Iniciar un research","Start a research")),esc(x("Toca el momento en que está tu producto.","Tap the moment your product is in.")))+
  `<section class="card">${duck(r.stage,true)}<div class="stg" role="group" aria-label="${esc(x("Etapa del producto","Product stage"))}">${Object.entries(RC.STAGES).map(([k,v])=>`<button data-act="stage" data-v="${k}" aria-pressed="${r.stage===k}"><b>${esc(L(v.n))}</b><span>${esc(L(v.s))}</span></button>`).join("")}</div></section>${qs}${res}
@@ -752,6 +757,7 @@ VIEWS.necesito=function(){
  return head("necesito",esc(x("¿Qué necesitas resolver?","What do you need to solve?")),esc(x("No necesitas saber de métodos. Empieza por tu reto y te decimos cómo investigarlo.","You don't need to know methods. Start with your challenge and we'll tell you how to research it.")))+
  `<section class="stack l"><div class="needs" role="group" aria-label="${esc(x("Retos frecuentes","Common challenges"))}">${cards}<button class="need need-o" data-act="leadneed" data-v="otro"><span class="ni">${ic("plus",22)}</span><b>${esc(x("Mi reto es otro","My challenge is different"))}</b><span class="small muted">${esc(x("Cuéntanoslo con tus palabras.","Tell us in your own words."))}</span></button></div>${det}</section>
  <section class="stack" aria-labelledby="faqh"><div class="stack" style="gap:4px"><span class="kicker">${esc(x("Antes de invertir","Before you invest"))}</span><h2 id="faqh">${esc(x("Lo que más preguntan los líderes","What leaders ask most"))}</h2></div><div class="faqs">${faq}</div></section>
+ <a class="g g-vio row nw amcta" href="#supuestos"><span class="tile">${ic("scale",22)}</span><span class="stack" style="gap:4px;flex:1"><b>${esc(x("¿En qué apuesta tu equipo sin evidencia?","What is your team betting on without evidence?"))}</b><span class="small">${esc(x("Haz un mapa de supuestos en 10 minutos y descubre qué conviene investigar antes de invertir.","Build an assumption map in 10 minutes and find out what to research before you invest."))}</span></span>${ic("arrow",20)}</a>
  ${typeof eduHTML==="function"?eduHTML("need"):""}
  <section class="ofstrip" id="offerend"><span class="ofi">${appPic(44)}</span><span class="stack" style="gap:2px;flex:1"><b>${esc(x("Te enviamos una propuesta de investigación en 24 horas","We'll send you a research proposal in 24 hours"))}</b><span class="small">${esc(x("Cuéntanos tu reto en 3 minutos. Sin compromiso.","Tell us your challenge in 3 minutes. No commitment."))}</span></span><button class="btn pri" data-act="offer">${esc(x("Quiero mi propuesta","I want my proposal"))}</button></section>
  <p class="small muted">${esc(x("¿Prefieres hacer la investigación tú?","Would you rather run the research yourself?"))} <button class="lnk" data-act="path" data-v="do" data-w="need">${esc(x("Ir a la guía paso a paso","Go to the step-by-step guide"))}</button></p>`;
@@ -1244,7 +1250,7 @@ VIEWS.sondeos=function(){
  const cur=pollById(S.sub.poll);let body;
  if(!cur){body=`<div class="cols"><section class="stack l"><h2>${esc(x("Empieza con una plantilla","Start from a template"))}</h2><div class="grid2">${RC.PT.map((t,i)=>`<button class="g ${["g-sun","g-coral","g-emer","g-berry","g-lime"][i]} stack" style="border:0;text-align:left;cursor:pointer;min-height:140px;align-content:space-between" data-act="pnew" data-v="${t.id}"><span class="disp" style="font-size:20px;font-weight:700">${esc(L(t.n))}</span><span class="small gm">${esc(L(t.d))}</span></button>`).join("")}<button class="card stack" style="text-align:left;cursor:pointer;min-height:140px;align-content:space-between" data-act="pnew" data-v=""><span class="disp" style="font-size:20px;font-weight:700">${ic("plus",20)} ${esc(x("En blanco","Blank"))}</span><span class="small muted">${esc(x("Hasta 3 preguntas cerradas","Up to 3 closed questions"))}</span></button></div></section>
  <section class="card stack"><h2>${esc(x("Tus sondeos","Your polls"))}</h2>${S.polls.length?S.polls.map(p=>`<button class="li" data-act="popen" data-v="${p.id}"><span class="tile">${ic("poll",20)}</span><span class="bd"><b>${esc(p.title||x("Sin título","Untitled"))}</b><br><span class="xs muted">${p.qs.length} ${esc(x("preguntas","questions"))}${p.live?" · "+esc(x("en vivo","live")):""}</span></span>${ic("chev",18,"ch")}</button>`).join(""):`<div class="empty">${ic("poll",28)}<p class="muted">${esc(x("Aún no tienes sondeos. Elige una plantilla para empezar.","No polls yet. Pick a template to start."))}</p></div>`}
- <div class="soft small"><b>${esc(x("Reglas de un buen sondeo","Rules of a good poll"))}</b><ol class="steps"><li>${esc(x("Máximo 3 preguntas y casi todas cerradas.","3 questions max, almost all closed."))}</li><li>${esc(x("Una idea por pregunta, sin sugerir la respuesta.","One idea per question, without suggesting the answer."))}</li><li>${esc(x("Pregunta por lo que ya pasó, no por lo que harían.","Ask about what happened, not what they'd do."))}</li><li>${esc(x("Siempre una salida: «Otro» o «Ninguna».","Always an exit: 'Other' or 'None'."))}</li></ol></div></section></div>`}
+ <div class="soft small"><b>${esc(x("Reglas de un buen sondeo","Rules of a good poll"))}</b><ol class="steps"><li>${esc(x("Máximo 3 preguntas y casi todas cerradas.","3 questions max, almost all closed."))}</li><li>${esc(x("Una idea por pregunta, sin sugerir la respuesta.","One idea per question, without suggesting the answer."))}</li><li>${esc(x("Pregunta por lo que ya pasó, no por lo que harían.","Ask about what happened, not what they'd do."))}</li><li>${esc(x("Siempre una salida: «Otro» o «Ninguna».","Always an exit: 'Other' or 'None'."))}</li></ol><button class="btn sm" data-act="ktool" data-v="lq" style="margin-top:10px">${ic("chat",16)} ${esc(x("Revisar mis preguntas","Check my questions"))}</button></div></section></div>`}
  else{const warns=cur.qs.map(biasCheck);const nw=warns.flat().length;
   body=`<div class="row sp"><button class="btn sm" data-act="pback">${ic("prev",16)} ${esc(x("Mis sondeos","My polls"))}</button><button class="btn sm" data-act="pdel" data-v="${cur.id}">${esc(x("Eliminar","Delete"))}</button></div>
   <div class="cols w"><section class="card stack l"><h2>${esc(x("1. Formato","1. Format"))}</h2>
@@ -1452,7 +1458,8 @@ VIEWS.analisis=function(){
   `<div class="cols w"><section class="card stack l"><h2>${esc(x("Nuevo análisis","New analysis"))}</h2><form id="anew" class="row nw"><input id="an-name" aria-label="${esc(x("Nombre del análisis","Analysis name"))}" maxlength="120" required placeholder="${esc(x("Ej. Entrevistas onboarding marzo","E.g. Onboarding interviews March"))}"><button class="btn pri" type="submit">${esc(x("Crear","Create"))}</button></form>
    <div class="ladder" style="background:var(--surf);padding:10px;border-radius:20px"><div><b>${esc(x("Dato","Data"))}</b><p>${esc(x("Lo que alguien dijo o hizo.","What someone said or did."))}</p></div><div><b>${esc(x("Hallazgo","Finding"))}</b><p>${esc(x("Un patrón que se repite.","A pattern that repeats."))}</p></div><div><b>Insight</b><p>${esc(x("El porqué detrás del patrón.","The why behind the pattern."))}</p></div><div><b>${esc(x("Recomendación","Recommendation"))}</b><p>${esc(x("Qué hacer, quién y cuándo.","What to do, who and when."))}</p></div></div></section>
   <section class="card stack"><h2>${esc(x("Tus análisis","Your analyses"))}</h2>${S.ans.length?S.ans.map(a=>`<div class="li"><span class="tile">${ic("analysis",20)}</span><button class="bd" style="background:none;border:0;text-align:left;cursor:pointer;padding:0" data-act="anopen" data-v="${a.id}"><b>${esc(a.name)}</b><br><span class="xs muted">${esc(new Date(+a.ts||Date.now()).toLocaleDateString(lang()==="en"?"en-US":"es-MX"))}</span></button><button class="btn sm" data-act="andel" data-v="${a.id}">${esc(x("Borrar","Delete"))}</button></div>`).join(""):`<div class="empty">${ic("analysis",28)}<p class="muted">${esc(x("Aún no tienes análisis.","No analyses yet."))}</p></div>`}
-  <p class="xs muted">${esc(x("Privacidad: al subir texto quitamos correos, teléfonos, tarjetas, CURP/RFC y los nombres que indiques antes de guardarlo.","Privacy: when you upload text we remove emails, phones, cards, ID numbers and the names you list before saving it."))}</p></section></div>`}
+  <p class="xs muted">${esc(x("Privacidad: al subir texto quitamos correos, teléfonos, tarjetas, CURP/RFC y los nombres que indiques antes de guardarlo.","Privacy: when you upload text we remove emails, phones, cards, ID numbers and the names you list before saving it."))}</p></section></div>
+  <section class="stack" style="margin-top:8px"><div class="stack" style="gap:4px"><h2>${esc(x("Herramientas de síntesis","Synthesis tools"))}</h2><p class="small muted">${esc(x("Para pasar de notas a hallazgos que dicen de dónde salen.","To go from notes to findings that say where they came from."))}</p></div><div class="ktools">${KTOOLS.filter(t=>t[0]!=="#supuestos").map(ktTile).join("")}<a class="ktl" href="#kit"><span class="tile">${ic("doc",22)}</span><span class="stack" style="gap:2px"><b>${esc(x("Plantillas de síntesis","Synthesis templates"))}</b><span class="xs muted">${esc(x("Temas, hallazgos, auditoría","Themes, findings, audit"))}</span></span></a></div></section>`}
  const t=S.sub.ant||"src",N=AN.parts.length;let body="";
  if(t==="src")body=`<div class="cols"><section class="card stack l"><h2>${esc(x("Agregar fuente","Add source"))}</h2>
   <label>${esc(x("Participante","Participant"))}<input id="src-p" maxlength="24" value="P${N+1}"></label>
@@ -1761,6 +1768,248 @@ async function adminLoad(){
  }catch(e){ib.innerHTML=`<div class="warn">${esc(x("No se pudo cargar.","Couldn't load."))}</div>`}
 }
 
+/* ===== 07b · Kit del estudio, mapa de supuestos y herramientas de síntesis ===== */
+const kitById=id=>RC.KIT.find(k=>k.id===id);
+const kitPh=k=>RC.KPH.find(p=>p.id===k.ph);
+const kitPhN=k=>RC.KPH.findIndex(p=>p.id===k.ph)+1;
+
+/* ---- plantilla en Markdown ---- */
+function kitRows(s){return Array.isArray(s[3])?s[3].map(ftx):Array.from({length:s[3]},(_,i)=>s[2][0]==="#"?String(i+1):"")}
+function kitMD(k,lean){
+ const o=[`# ${ftx(k.n)}`,"",`> ${ftx(k.w)}`,""];
+ for(const s of k.tpl){o.push(`## ${ftx(s[1])}`);
+  if(s[0]==="f")s[2].forEach(f=>o.push(`- **${ftx(f)}:** `));
+  else{const c=s[2].map(ftx);o.push("| "+c.map(z=>z||" ").join(" | ")+" |","|"+c.map(()=>"---").join("|")+"|");kitRows(s).forEach(r=>o.push("| "+[r||" ",...c.slice(1).map(()=>" ")].join(" | ")+" |"))}
+  o.push("")}
+ o.push(`## ${x("Listo cuando","Done when")}`);k.ok.forEach(z=>o.push(`- [ ] ${ftx(z)}`));
+ if(!lean)o.push("","---",x("Plantilla de Research Compass · ","Template from Research Compass · ")+SITE);
+ return o.join("\n")}
+function kitAllMD(){
+ const o=[`# ${x("Kit del estudio · Research Compass","Study kit · Research Compass")}`,"",x("32 plantillas para llevar un estudio de principio a fin.","32 templates to run a study from start to finish."),"",`## ${x("Reglas del kit","Kit rules")}`,...RC.KRULES.map(r=>"- "+ftx(r)),""];
+ RC.KPH.forEach((p,i)=>{o.push(`# ${i+1}. ${ftx(p.n)}`,"");RC.KIT.filter(k=>k.ph===p.id).forEach(k=>o.push(kitMD(k,true).replace(/^# /,"## ").replace(/\n## /g,"\n### "),""))});
+ o.push("---",x("Research Compass · ","Research Compass · ")+SITE);return o.join("\n")}
+
+/* ---- vista previa de la plantilla ---- */
+function kitTplHTML(k){
+ return k.tpl.map(s=>{
+  if(s[0]==="f")return `<div class="tps"><b>${esc(ftx(s[1]))}</b><ul>${s[2].map(f=>`<li><span>${esc(ftx(f))}</span><i aria-hidden="true"></i></li>`).join("")}</ul></div>`;
+  const c=s[2].map(ftx),rows=kitRows(s);
+  return `<div class="tps"><b>${esc(ftx(s[1]))}</b><div class="tpt" role="region" aria-label="${esc(ftx(s[1]))}" tabindex="0"><table><thead><tr>${c.map(z=>`<th scope="col">${esc(z)}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr><th scope="row">${esc(r)}</th>${c.slice(1).map(()=>"<td></td>").join("")}</tr>`).join("")}</tbody></table></div></div>`}).join("")}
+
+/* ---- hoja de ficha ---- */
+function kitGo(g){const[t,l]=g;
+ if(t.startsWith("#"))return `<a class="btn" href="${esc(t)}" data-act="close">${esc(ftx(l))}</a>`;
+ if(t.startsWith("m:"))return `<button class="btn" data-act="method" data-v="${esc(t.slice(2))}">${ic("play",16)} ${esc(ftx(l))}</button>`;
+ if(t.startsWith("tool:"))return `<button class="btn" data-act="ktool" data-v="${esc(t.slice(5))}">${ic("tool",16)} ${esc(ftx(l))}</button>`;
+ return ""}
+function openKit(id){
+ const k=kitById(id);if(!k)return;const p=kitPh(k),nx=k.nx&&kitById(k.nx);S.ck.kit=1;save();
+ openSheet(sheetTop(esc(ftx(k.n)),esc(ftx(k.w)))+`<div class="stack l kitsh">
+  <div class="row"><span class="tag tagv">${esc(x("Fase","Phase"))} ${kitPhN(k)}: ${esc(ftx(p.n))}</span></div>
+  <section class="stack"><h3>${esc(x("Qué incluye","What it includes"))}</h3><ul class="kchk">${k.g.map(g=>`<li>${ic("check",18)}<span>${esc(ftx(g))}</span></li>`).join("")}</ul></section>
+  <div class="kerr"><span class="ke">${ic("x",16)}</span><span><b>${esc(x("El error que evita","The mistake it prevents"))}</b><br>${esc(ftx(k.e))}</span></div>
+  ${k.nt?`<div class="soft row nw" style="gap:12px;align-items:flex-start">${ic("bulb",20)}<p class="small">${esc(ftx(k.nt))}</p></div>`:""}
+  ${k.go&&k.go.length?`<div class="row">${k.go.map(kitGo).join("")}</div>`:""}
+  <section class="stack"><div class="row sp"><h3>${esc(x("Plantilla","Template"))}</h3><span class="row" style="gap:8px"><button class="btn sm" data-act="kcopy" data-v="${k.id}">${ic("doc",16)} ${esc(x("Copiar","Copy"))}</button><button class="btn sm" data-act="kdl" data-v="${k.id}">${ic("dl",16)} .md</button></span></div>
+   <p class="xs muted">${esc(x("Se copia en Markdown: pégala en Notion, Google Docs, Confluence o FigJam y llénala con tu equipo.","Copies as Markdown: paste it into Notion, Google Docs, Confluence or FigJam and fill it in with your team."))}</p>
+   <div class="tplv">${kitTplHTML(k)}</div></section>
+  <section class="stack"><h3>${esc(x("Está lista cuando","It's done when"))}</h3><ul class="kdone">${k.ok.map(o=>`<li><span class="kb" aria-hidden="true"></span><span>${esc(ftx(o))}</span></li>`).join("")}</ul></section>
+  <section class="stack"><h3>${esc(x("Fuentes","Sources"))}</h3><ul class="ksrc">${k.s.map(s=>{const r=RC.KSRC[s];return r?`<li><a href="${esc(r[1])}" target="_blank" rel="noopener noreferrer">${esc(r[0])}</a></li>`:""}).join("")}</ul></section>
+  ${nx?`<button class="knx" data-act="kit" data-v="${nx.id}"><span class="stack" style="gap:2px"><span class="xs muted">${esc(x("Siguiente ficha","Next sheet"))}</span><b>${esc(ftx(nx.n))}</b></span>${ic("arrow",20)}</button>`:""}
+ </div>`,ftx(k.n));
+}
+
+/* ---- vista: Kit ---- */
+const KTOOLS=[["#supuestos","scale","Mapa de supuestos|Assumption map","Qué apuesta no tiene evidencia|Which bet has no evidence"],["tool:lq","chat","Revisar preguntas|Check questions","Detecta preguntas que inducen|Spot leading questions"],["tool:sev","trend","Calificar severidad|Rate severity","Problemas de 0 a 4|Issues from 0 to 4"],["tool:ins","bulb","Escribir un insight|Write an insight","Quieren X, hacen Y, porque Z|Want X, do Y, because Z"]];
+const ktTile=t=>{const inner=`<span class="tile">${ic(t[1],22)}</span><span class="stack" style="gap:2px"><b>${esc(ftx(t[2]))}</b><span class="xs muted">${esc(ftx(t[3]))}</span></span>`;
+ return t[0].startsWith("#")?`<a class="ktl" href="${t[0]}">${inner}</a>`:`<button class="ktl" data-act="ktool" data-v="${t[0].slice(5)}">${inner}</button>`};
+let KAL_ALL=false;
+VIEWS.kit=function(){
+ const al=RC.KALERT.filter(a=>kitById(a[1])),show=KAL_ALL?al:al.slice(0,6);
+ const phases=RC.KPH.map((p,i)=>{const ks=RC.KIT.filter(k=>k.ph===p.id);
+  return `<details class="faq kph"${i===0?" open":""}><summary><span class="num">${i+1}</span><span class="stack" style="gap:2px"><b>${esc(ftx(p.n))}</b><span class="small muted" style="font-weight:400">${esc(ftx(p.d))}</span></span><span class="tag">${ks.length}</span>${ic("chev",18)}</summary>
+   <div class="kgrid">${ks.map(k=>`<button class="kc" data-act="kit" data-v="${k.id}"><b>${esc(ftx(k.n))}</b><span class="small muted">${esc(ftx(k.w))}</span></button>`).join("")}</div></details>`}).join("");
+ return head("kit",esc(x("Kit del estudio","Study kit")),esc(x("32 fichas para llevar un estudio de principio a fin: cuándo usar cada una, cuándo está lista y una plantilla para copiar.","32 sheets to run a study from start to finish: when to use each one, when it's done, and a template to copy.")))+
+ `<section class="ktools" aria-label="${esc(x("Herramientas","Tools"))}">${KTOOLS.map(ktTile).join("")}</section>
+ <section class="stack"><div class="row sp"><h2>${esc(x("La ruta de un estudio","The route of a study"))}</h2><button class="btn sm" data-act="kdlall">${ic("dl",16)} ${esc(x("Todas las plantillas (.md)","All templates (.md)"))}</button></div><div class="faqs">${phases}</div></section>
+ <section class="card stack" id="kals"><div class="stack" style="gap:4px"><h2>${esc(x("¿Qué tienes enfrente?","What are you facing?"))}</h2><p class="small muted">${esc(x("Toca la señal que reconoces y abre la ficha que la resuelve.","Tap the sign you recognise to open the sheet that fixes it."))}</p></div>
+  <div class="kals">${show.map(a=>{const k=kitById(a[1]);return `<button class="kal" data-act="kit" data-v="${k.id}"><span>${esc(ftx(a[0]))}</span><span class="xs kgo">${esc(ftx(k.n))} ${ic("arrow",14)}</span></button>`}).join("")}</div>
+  ${al.length>6?`<button class="btn sm" data-act="kalall" aria-expanded="${KAL_ALL}">${KAL_ALL?esc(x("Ver menos","Show fewer")):esc(x(`Ver las ${al.length} señales`,`See all ${al.length} signs`))}</button>`:""}</section>
+ <section class="soft stack"><h3>${esc(x("Reglas del kit","Kit rules"))}</h3><ul class="kchk">${RC.KRULES.map(r=>`<li>${ic("shield",18)}<span>${esc(ftx(r))}</span></li>`).join("")}</ul></section>
+ <p class="xs muted">${esc(x("Ruta inspirada en el ","Route inspired by the "))}<a href="${esc(RC.KSRC.n90[1])}" target="_blank" rel="noopener noreferrer">UX Research Pack ${esc(x("de 90n","by 90n"))}</a>${esc(x(". Textos y plantillas escritos para Research Compass a partir de las fuentes originales de cada método.",". Texts and templates written for Research Compass from each method's original sources."))}</p>`;
+};
+
+/* ---- vista: Mapa de supuestos ---- */
+const AMT={des:["Deseabilidad|Desirability","¿La gente lo quiere?|Do people want it?"],via:["Viabilidad|Viability","¿Nos conviene como negocio?|Does it work as a business?"],fac:["Factibilidad|Feasibility","¿Podemos construirlo?|Can we build it?"],ada:["Adaptabilidad|Adaptability","¿Resiste cambios del entorno?|Will it survive a changing context?"]};
+let AMF={ty:"des",imp:"a"};
+const AMEX=[{t:"Las personas prefieren registrarse solo con su número de celular.|People prefer to sign up with just their phone number.",ty:"des",imp:"a",ev:""},{t:"El abandono del registro se debe al formulario largo.|Sign-up drop-off is caused by the long form.",ty:"des",imp:"a",ev:"Analytics, embudo de octubre: 58% abandona en el paso 3|Analytics, October funnel: 58% drop at step 3"},{t:"Podemos validar identidad por SMS en todos los países.|We can verify identity by SMS in every country.",ty:"fac",imp:"a",ev:""},{t:"Un registro más corto reduce el costo de soporte.|A shorter sign-up lowers support costs.",ty:"via",imp:"b",ev:""}];
+const amQ=it=>(it.imp==="a"?"i":"u")+(it.ev&&it.ev.trim()?"e":"n");
+const AMQ={in:["Investiga primero|Research first","Importante y sin evidencia|Important, no evidence"],ie:["Vigila|Keep watching","Importante, con evidencia|Important, with evidence"],un:["Estaciona|Park","Poco importante, sin evidencia|Less important, no evidence"],ue:["Ignora por ahora|Ignore for now","Poco importante, con evidencia|Less important, with evidence"]};
+function amMD(){const A=S.am,o=[`# ${x("Mapa de supuestos","Assumption map")}`,"",`**${x("Decisión","Decision")}:** ${A.dec||"[ ]"}`,"",`| # | ${x("Creemos que…","We believe that…")} | ${x("Tipo","Type")} | ${x("Importancia","Importance")} | ${x("Evidencia","Evidence")} | ${x("Cuadrante","Quadrant")} |`,"|---|---|---|---|---|---|"];
+ A.it.forEach((it,i)=>o.push(`| ${i+1} | ${it.t.replace(/\|/g,"/")} | ${ftx(AMT[it.ty][0])} | ${it.imp==="a"?x("Alta","High"):x("Baja","Low")} | ${(it.ev||x("ninguna","none")).replace(/\|/g,"/")} | ${ftx(AMQ[amQ(it)][0])} |`));
+ const rf=A.it.map((it,i)=>[it,i]).filter(([it])=>amQ(it)==="in"&&it.ty==="des");
+ o.push("",`## ${x("Investigar primero","Research first")}`,...(rf.length?rf.map(([it,i])=>`- #${i+1} ${it.t} → ${x("Pregunta: ¿","Question: ")}${x("es cierto que ","is it true that ")}${(it.t.charAt(0).toLowerCase()+it.t.slice(1)).replace(/[.?!]+$/,"")}?`):[x("- (sin supuestos de deseabilidad en este cuadrante)","- (no desirability assumptions in this quadrant)")]));
+ const own=A.it.map((it,i)=>[it,i]).filter(([it])=>amQ(it)==="in"&&it.ty!=="des");
+ if(own.length)o.push("",`## ${x("Para sus dueños (no es research)","For their owners (not research)")}`,...own.map(([it,i])=>`- #${i+1} ${it.t} (${ftx(AMT[it.ty][0])})`));
+ o.push("","---","Research Compass · "+SITE);return o.join("\n")}
+VIEWS.supuestos=function(){
+ const A=S.am,its=A.it;
+ const q=k=>{const l=its.map((it,i)=>[it,i]).filter(([it])=>amQ(it)===k);
+  return `<div class="amq amq-${k}"><div class="stack" style="gap:2px"><b>${esc(ftx(AMQ[k][0]))}</b><span class="xs">${esc(ftx(AMQ[k][1]))}</span></div>${l.length?`<ol class="aml">${l.map(([it,i])=>`<li><span class="amn">${i+1}</span><span>${esc(cut(it.t,90))}</span></li>`).join("")}</ol>`:`<span class="xs amz">${esc(x("Vacío","Empty"))}</span>`}</div>`};
+ const rows=its.map((it,i)=>`<li class="ami"><span class="amn">${i+1}</span><div class="stack" style="gap:6px;flex:1;min-width:0"><span>${esc(it.t)}</span>
+  <div class="row" style="gap:6px"><span class="tag">${esc(ftx(AMT[it.ty][0]))}</span><button class="tag amimp" data-act="amimp" data-v="${i}" aria-label="${esc(x("Cambiar importancia","Toggle importance"))}">${it.imp==="a"?esc(x("Importante","Important")):esc(x("Poco importante","Less important"))} ⇄</button></div>
+  <label class="xs muted amev">${esc(x("Evidencia (fuente y fecha)","Evidence (source and date)"))}<input data-amev="${i}" maxlength="120" value="${esc(it.ev||"")}" placeholder="${esc(x("Vacío = sin evidencia","Empty = no evidence"))}"></label></div>
+  <button class="ib" data-act="amdel" data-v="${i}" aria-label="${esc(x("Borrar supuesto","Delete assumption"))} ${i+1}">${ic("x",18)}</button></li>`).join("");
+ return head("supuestos",esc(x("Mapa de supuestos","Assumption map")),esc(x("Escribe lo que tu equipo cree, ubícalo por importancia y evidencia, y descubre qué conviene investigar primero.","Write down what your team believes, place it by importance and evidence, and find out what to research first.")))+
+ `<div class="cols w"><section class="card stack l">
+   <label class="stack" style="gap:6px"><b>${esc(x("Decisión que depende de esto","Decision that depends on this"))}</b><input id="am-dec" maxlength="200" value="${esc(A.dec||"")}" placeholder="${esc(x("Ej. Lanzar el registro solo con celular en enero","E.g. Launch phone-only sign-up in January"))}"></label>
+   <form id="amf" class="stack l" autocomplete="off">
+    <label class="stack" style="gap:6px"><b>${esc(x("Creemos que…","We believe that…"))}</b><textarea id="am-t" rows="2" maxlength="200" required placeholder="${esc(x("…las personas prefieren registrarse solo con su celular","…people prefer to sign up with just their phone"))}"></textarea><span class="xs muted">${esc(x("Una creencia por línea y que se pueda probar. Si tiene «y», sepárala en dos.","One belief per line, testable. If it has an 'and', split it in two."))}</span></label>
+    <div class="q"><b>${esc(x("Tipo","Type"))}</b><div class="row" role="group">${Object.entries(AMT).map(([k,v])=>`<button type="button" class="chip" data-act="amty" data-v="${k}" aria-pressed="${AMF.ty===k}">${esc(ftx(v[0]))}</button>`).join("")}</div><p class="xs muted">${esc(ftx(AMT[AMF.ty][1]))}</p></div>
+    <div class="q"><b>${esc(x("Si resulta falsa, ¿se cae la decisión?","If it's wrong, does the decision fall apart?"))}</b><div class="row" role="group"><button type="button" class="chip" data-act="amimpf" data-v="a" aria-pressed="${AMF.imp==="a"}">${esc(x("Sí, es importante","Yes, it's important"))}</button><button type="button" class="chip" data-act="amimpf" data-v="b" aria-pressed="${AMF.imp==="b"}">${esc(x("No tanto","Not really"))}</button></div></div>
+    <label class="stack" style="gap:6px"><b>${esc(x("Evidencia","Evidence"))}</b><input id="am-ev" maxlength="120" placeholder="${esc(x("Fuente y fecha. Déjalo vacío si no hay.","Source and date. Leave empty if there's none."))}"><span class="xs muted">${esc(x("Una opinión, una función de la competencia o una respuesta de IA no cuentan como evidencia.","An opinion, a competitor feature or an AI answer does not count as evidence."))}</span></label>
+    <div class="row"><button class="btn pri" type="submit">${ic("plus",18)} ${esc(x("Agregar supuesto","Add assumption"))}</button>${its.length?"":`<button type="button" class="btn" data-act="amex">${esc(x("Ver un ejemplo","See an example"))}</button>`}</div>
+   </form></section>
+  <section class="stack l"><div class="amgrid" role="group" aria-label="${esc(x("Mapa por importancia y evidencia","Map by importance and evidence"))}">
+    <span class="amax amx1">${esc(x("Con evidencia","Have evidence"))}</span><span class="amax amx2">${esc(x("Sin evidencia","No evidence"))}</span>
+    <span class="amax amy1">${esc(x("Importante","Important"))}</span><span class="amax amy2">${esc(x("Poco importante","Less important"))}</span>
+    ${q("ie")}${q("in")}${q("ue")}${q("un")}</div>
+   ${its.length?`<div class="row"><button class="btn" data-act="amcopy">${ic("doc",16)} ${esc(x("Copiar mapa","Copy map"))}</button><button class="btn" data-act="amdl">${ic("dl",16)} .md</button><a class="btn" href="#brief">${esc(x("Llevar al brief","Take to the brief"))} ${ic("arrow",16)}</a></div>`:""}
+  </section></div>
+ ${its.length?`<section class="stack"><h2>${esc(x("Tus supuestos","Your assumptions"))}</h2><ol class="amlist">${rows}</ol>
+  <div class="soft row nw" style="gap:12px;align-items:flex-start">${ic("bulb",20)}<p class="small">${esc(x("El research prueba sobre todo la deseabilidad. Los supuestos de viabilidad y factibilidad del cuadrante «Investiga primero» van a sus dueños en negocio y tecnología. Que una persona con nombre decida dónde va el corte y acepte el riesgo de lo que quede abajo.","Research mostly tests desirability. Viability and feasibility assumptions in 'Research first' go to their owners in business and technology. Have a named person set the cut line and accept the risk of what falls below it."))}</p></div>
+  <div class="row"><button class="btn" data-act="kit" data-v="sup">${esc(x("Ver la ficha completa","See the full sheet"))}</button><button class="btn" data-act="amclear">${esc(x("Empezar de cero","Start over"))}</button></div></section>`:""}
+ <p class="xs muted">${esc(x("Método: ","Method: "))}<a href="${esc(RC.KSRC.bland[1])}" target="_blank" rel="noopener noreferrer">David J. Bland, Assumptions mapping</a>. ${esc(x("Se guarda solo en tu dispositivo o tu cuenta.","Saved only on your device or your account."))}</p>`;
+};
+
+/* ---- herramienta: revisor de preguntas ---- */
+const LQR=[
+ [/\b(usarias|comprarias|pagarias|recomendarias|harias|cambiarias|contratarias|descargarias|te gustaria|preferirias|estarias dispuest[oa])\b|\b(would you|will you|how likely are you|are you likely)\b/,"fix","Pregunta por un futuro hipotético: la gente predice mal lo que hará.|Asks about a hypothetical future: people predict their own behaviour poorly.","Cuéntame la última vez que [hiciste algo parecido].|Tell me about the last time you [did something similar]."],
+ [/\bcuanto pagarias\b|\bhow much would you pay\b/,"fix","Un precio hipotético no predice una compra.|A hypothetical price doesn't predict a purchase.","¿Qué usas hoy para esto y cuánto te cuesta?|What do you use for this today and what does it cost you?"],
+ [/\b(te gusta|te gusto|te gustaba|te encanta|te parece (bien|bueno|buena|facil|claro|clara|util|atractiv[oa]|intuitiv[oa]))\b|\b(do you like|did you like|do you love|is it (easy|clear|intuitive|useful|nice|good))\b/,"fix","Pide aprobación: invita a ser amable con el diseño.|Asks for approval: it invites people to be nice about the design.","¿Qué esperabas que pasara? / Muéstrame cómo lo harías.|What did you expect to happen? / Show me how you'd do it."],
+ [/^(no crees|no te parece|no es cierto|verdad que|no seria|no estas de acuerdo)\b|\b(verdad|cierto|no)\s*\?\s*$|^(don'?t you|isn'?t it|wouldn'?t you|aren'?t you|wouldn'?t it)\b|\b(right|correct)\s*\?\s*$/,"fix","Sugiere la respuesta que esperas.|Suggests the answer you expect.","¿Qué piensas de…?|What do you think about…?"],
+ [/\b(de acuerdo|en desacuerdo)\b|\b(agree|disagree)\b/,"rev","Acuerdo/desacuerdo invita a decir que sí.|Agree/disagree invites people to say yes.","¿Qué describe mejor tu experiencia: A o B?|Which best describes your experience: A or B?"],
+ [/\b(por que no)\b|\bwhy (didn'?t|don'?t|wouldn'?t) you\b/,"rev","Puede sonar a reproche.|It can sound like blame.","¿Qué pasó en ese momento?|What happened at that moment?"],
+ [/\b(siempre|nunca|todos|todas|nadie|jamas)\b|\b(always|never|everyone|nobody|all the time)\b/,"rev","Las palabras absolutas fuerzan respuestas extremas.|Absolute words force extreme answers.","¿Con qué frecuencia te pasó en el último mes?|How often did it happen in the last month?"],
+ [/\b(intuitiv\w*|facil\w*|sencill\w*|mejor|util|utiles|frustrante|molest\w*|genial|increible)\b|\b(intuitive|easy|simple|better|useful|frustrating|annoying|great|amazing)\b/,"rev","Lleva un adjetivo que sugiere la respuesta.|Carries an adjective that suggests the answer.","Quita el adjetivo y pregunta por la experiencia.|Drop the adjective and ask about the experience."]
+];
+function lqCheck(raw){
+ const line=raw.replace(/^\s*([-*•]|\d+[.)])\s*/,"").trim();if(!line)return null;
+ const t=norm(line).replace(/[¿¡]/g,"").trim(),isQ=/\?/.test(line)||/^(que|como|cuando|donde|por que|cual|cuanto|quien|what|how|when|where|why|which|who|tell|cuentame|describe|walk)\b/.test(t);
+ const f=[];
+ LQR.forEach(([re,lv,m,r])=>{if(re.test(t)&&!f.some(z=>z.m===m))f.push({lv,m,r})});
+ if(isQ&&/\s(y|e|o|u|and|or)\s/.test(t)&&!/^(cuentame|tell me|describe|walk me)/.test(t))f.push({lv:"rev",m:"¿Son dos preguntas en una? Si preguntas por dos cosas, sepáralas.|Two questions in one? If it asks about two things, split them.",r:""});
+ if(/^(es|esta|estas|son|te|tienes|has|habias|puedes|podrias|fue|era|hay|sueles|usas|crees|sabes|conoces|alguna vez|is|are|do|does|did|have|has|can|could|was|were|will)\b/.test(t)&&!f.some(z=>z.lv==="fix"))f.push({lv:"rev",m:"Pregunta cerrada (sí o no). En entrevistas abre con «qué», «cómo» o «cuéntame».|Closed (yes or no) question. In interviews, open with 'what', 'how' or 'tell me'.",r:""});
+ return {line,f,ok:!f.length&&/^(cuentame|describe|como|que|walk me|tell me|describe|how|what)\b/.test(t)};
+}
+const lqItems=v=>v.split(/\n+/).map(lqCheck).filter(Boolean).slice(0,60);
+function lqOut(v){const it=lqItems(v);if(!it.length)return `<p class="small muted">${esc(x("Pega tus preguntas, una por línea.","Paste your questions, one per line."))}</p>`;
+ const nf=it.filter(i=>i.f.some(z=>z.lv==="fix")).length,nr=it.filter(i=>!i.f.some(z=>z.lv==="fix")&&i.f.length).length;
+ return `<p class="small" aria-live="polite"><b>${it.length} ${esc(x("preguntas","questions"))}</b>: ${nf} ${esc(x("para corregir","to fix"))}, ${nr} ${esc(x("para revisar","to review"))}, ${it.length-nf-nr} ${esc(x("sin alertas","with no flags"))}.</p>
+ <ol class="lqr">${it.map(i=>{const lv=i.f.some(z=>z.lv==="fix")?"fix":i.f.length?"rev":"ok";
+  return `<li class="lq-${lv}"><div class="row sp nw" style="align-items:flex-start"><span style="flex:1">${esc(i.line)}</span><span class="tag lqt">${lv==="fix"?esc(x("Corrige","Fix")):lv==="rev"?esc(x("Revisa","Review")):esc(x("Bien","Good"))}</span></div>${i.f.map(z=>`<p class="xs">${esc(ftx(z.m))}${z.r?` <b>${esc(x("Prueba: ","Try: "))}</b>${esc(ftx(z.r))}`:""}</p>`).join("")}</li>`}).join("")}</ol>`}
+function lqReport(v){return lqItems(v).map((i,k)=>`${k+1}. ${i.line}\n`+(i.f.length?i.f.map(z=>`   - ${z.lv==="fix"?x("Corrige","Fix"):x("Revisa","Review")}: ${ftx(z.m)}${z.r?" "+x("Prueba: ","Try: ")+ftx(z.r):""}`).join("\n"):`   - ${x("Sin alertas","No flags")}`)).join("\n")}
+let LQV="";
+function openLQ(){openSheet(sheetTop(esc(x("Revisar preguntas","Check questions")),esc(x("Pega tu guía o tu encuesta. Marca preguntas que inducen la respuesta, piden aprobación o preguntan por el futuro.","Paste your guide or survey. It flags questions that lead, ask for approval or ask about the future.")))+`<div class="stack l">
+ <textarea id="lq-in" rows="7" maxlength="6000" aria-label="${esc(x("Tus preguntas, una por línea","Your questions, one per line"))}" placeholder="${esc(x("¿Usarías esta función?\n¿Te gusta el nuevo diseño?\nCuéntame la última vez que pagaste un servicio en línea.","Would you use this feature?\nDo you like the new design?\nTell me about the last time you paid a bill online."))}">${esc(LQV)}</textarea>
+ <div id="lq-out">${lqOut(LQV)}</div>
+ <div class="row"><button class="btn" data-act="lqcopy">${ic("doc",16)} ${esc(x("Copiar reporte","Copy report"))}</button><button class="btn" data-act="kit" data-v="guia">${esc(x("Ficha: guía de entrevista","Sheet: interview guide"))}</button></div>
+ <p class="xs muted">${esc(x("Revisión por reglas, sin IA y sin enviar nada: tus preguntas no salen de tu dispositivo. Es una ayuda, no un veredicto; un piloto con una persona real sigue siendo la mejor prueba.","Rule-based check, no AI and nothing sent: your questions never leave your device. It's a helper, not a verdict; a pilot with a real person is still the best test."))}</p></div>`,x("Revisar preguntas","Check questions"));
+ const t=$("#lq-in");if(t)t.focus()}
+
+/* ---- herramienta: severidad ---- */
+let SEV={f:"",i:"",p:""};
+const SEVO={f:[["Frecuencia|Frequency","¿A cuántas personas les pasó?|How many people hit it?"],[["una","Una persona|One person"],["alg","Algunas|Some"],["may","La mayoría|Most"]]],
+ i:[["Impacto|Impact","Cuando pasa, ¿qué tan difícil es superarlo?|When it happens, how hard is it to get past?"],[["no","No es un problema|Not a problem"],["leve","Molestia menor|Minor annoyance"],["cuesta","Le cuesta, pero sigue|Struggles, but continues"],["bloq","No puede seguir|Can't continue"]]],
+ p:[["Persistencia|Persistence","¿Lo supera una vez o le pasa cada vez?|Once and learned, or every time?"],[["una","Solo la primera vez|Only the first time"],["siempre","Cada vez que pasa por ahí|Every time they pass by"]]]};
+const SEVL=["No es un problema de usabilidad|Not a usability problem","Cosmético: corregir si sobra tiempo|Cosmetic: fix if there's time","Menor: prioridad baja|Minor: low priority","Mayor: prioridad alta|Major: high priority","Catástrofe: corregir antes de lanzar|Catastrophe: fix before release"];
+function sevScore(){const{f,i,p}=SEV;if(!i)return null;if(i==="no")return 0;if(!f||!p)return null;
+ const both=f==="may"&&p==="siempre",any=f==="may"||p==="siempre";
+ if(i==="bloq")return any?4:3;if(i==="cuesta")return both?3:2;return both?2:1}
+function sevOut(){const s=sevScore();if(s==null)return `<p class="small muted">${esc(x("Elige impacto, frecuencia y persistencia.","Pick impact, frequency and persistence."))}</p>`;
+ return `<div class="sevr sev${s}" aria-live="polite"><span class="sevn">${s}</span><span class="stack" style="gap:2px"><b>${esc(ftx(SEVL[s]))}</b><span class="xs">${esc(x("Propuesta para discutir con tu equipo","Proposal to discuss with your team"))}</span></span></div>`}
+function sevBody(){return Object.entries(SEVO).sort((a,b)=>a[0]==="i"?-1:b[0]==="i"?1:0).map(([k,[h,o]])=>`<div class="q"><b>${esc(ftx(h[0]))}</b><span class="xs muted">${esc(ftx(h[1]))}</span><div class="row" role="group">${o.map(v=>`<button class="chip" data-act="sevpick" data-k="${k}" data-v="${v[0]}" aria-pressed="${SEV[k]===v[0]}">${esc(ftx(v[1]))}</button>`).join("")}</div></div>`).join("")}
+function openSev(){openSheet(sheetTop(esc(x("Calificar severidad","Rate severity")),esc(x("Escala de 0 a 4 de Jakob Nielsen, a partir de impacto, frecuencia y persistencia.","Jakob Nielsen's 0–4 scale, from impact, frequency and persistence.")))+`<div class="stack l"><div id="sevb" class="stack l">${sevBody()}</div><div id="sev-out">${sevOut()}</div>
+ <div class="soft stack" style="gap:6px"><p class="small"><b>${esc(x("Cómo propone la app: ","How the app proposes: "))}</b>${esc(x("el impacto pone la base (molestia 1, le cuesta 2, bloquea 3). Sube un nivel si le pasa a la mayoría y en cada paso; un bloqueo sube con cualquiera de las dos.","impact sets the base (annoyance 1, struggles 2, blocks 3). It goes up a level if it hits most people and every time; a blocker goes up with either one."))}</p>
+ <p class="small">${esc(x("Nielsen recomienda que al menos tres personas califiquen por separado y promediar. Piensa también en el impacto de negocio: un problema fácil de superar puede espantar clientes.","Nielsen recommends at least three people rate independently and averaging. Also weigh business impact: an easy-to-overcome problem can still drive customers away."))}</p></div>
+ <div class="row"><button class="btn" data-act="sevcopy">${ic("doc",16)} ${esc(x("Copiar","Copy"))}</button><button class="btn" data-act="sevreset">${esc(x("Calificar otro","Rate another"))}</button><button class="btn" data-act="kit" data-v="hall">${esc(x("Ficha: hallazgos","Sheet: findings"))}</button></div>
+ <p class="xs muted"><a href="${esc(RC.KSRC.nngsev[1])}" target="_blank" rel="noopener noreferrer">${esc(RC.KSRC.nngsev[0])}</a></p></div>`,x("Calificar severidad","Rate severity"))}
+
+/* ---- herramienta: insight ---- */
+let INS={who:"",x:"",y:"",z:"",unc:false,q:"",n:"",N:"",cita:"",pid:"",conf:"",why:""};
+function insText(){const I=INS,w=I.who.trim()||x("[Quiénes, en qué situación]","[Who, in which situation]");
+ const z=I.unc?x("no está claro","it's unclear")+(I.q.trim()?` (${x("pregunta abierta: ","open question: ")}${I.q.trim()})`:""):(I.z.trim()||"[Z]");
+ let s=x(`${w} quieren ${I.x.trim()||"[X]"}, pero ${I.y.trim()||"[Y]"}, porque ${z}.`,`${w} want ${I.x.trim()||"[X]"}, but ${I.y.trim()||"[Y]"}, because ${z}.`);
+ const n=+I.n,N=+I.N,ev=[];if(n&&N)ev.push(x(`${n} de ${N} participantes`,`${n} of ${N} participants`));if(I.conf)ev.push(x("Confianza ","Confidence ")+{a:x("alta","high"),m:x("media","medium"),b:x("baja","low")}[I.conf]+(I.why.trim()?`: ${I.why.trim()}`:""));
+ return s+(ev.length?`\n${ev.join(". ")}.`:"")+(I.cita.trim()?"\n"+x(`«${I.cita.trim()}»`,`“${I.cita.trim()}”`)+(I.pid.trim()?` (${I.pid.trim()})`:""):"")}
+function insWarn(){const I=INS,n=+I.n,N=+I.N,w=[];
+ if(I.n!==""&&I.N!==""&&n>N)w.push(x("n no puede ser mayor que N.","n can't be bigger than N."));
+ else if(I.n!==""&&n===1)w.push(x("Lo dijo una sola persona: preséntalo como observación de una voz, no como insight.","Only one person said it: present it as a single-voice observation, not an insight."));
+ if(!I.unc&&!I.z.trim())w.push(x("Si los datos no muestran el porqué, marca «no está claro» y escribe la pregunta que lo resolvería.","If the data doesn't show the why, mark 'it's unclear' and write the question that would answer it."));
+ if(!I.cita.trim())w.push(x("Agrega al menos una cita textual con su ID de participante.","Add at least one verbatim quote with its participant ID."));
+ if(I.conf&&!I.why.trim())w.push(x("Explica la confianza: cuántas personas, si coincide entre métodos y los límites del método.","Explain the confidence: how many people, whether methods agree and the method's limits."));
+ if(/\b(usuario|usuarios|users?)\b/i.test(I.who)&&!/\b(cuando|que|when|who)\b/i.test(I.who))w.push(x("Describe la situación, no solo «usuarios»: ¿quiénes y en qué momento?","Describe the situation, not just 'users': who, and at what moment?"));
+ return w}
+function insOut(){const w=insWarn();return `<div class="insout" aria-live="polite"><p>${esc(insText()).replace(/\n/g,"<br>")}</p></div>${w.length?`<ul class="kchk insw">${w.map(z=>`<li>${ic("bulb",16)}<span class="small">${esc(z)}</span></li>`).join("")}</ul>`:`<p class="small" style="color:var(--emerT)">${ic("check",16)} ${esc(x("Listo para compartir. Antes, pruébalo: ¿es fiel a los datos, nuevo para el equipo y abre más de una idea?","Ready to share. First, test it: is it true to the data, new to the team, and does it open more than one idea?"))}</p>`}`}
+const insF=(k,l,ph,attrs="")=>`<label class="stack" style="gap:4px"><span class="small"><b>${esc(l)}</b></span><input data-ins="${k}" value="${esc(INS[k])}" placeholder="${esc(ph)}" maxlength="${k==="cita"?300:160}" ${attrs}></label>`;
+function openIns(){openSheet(sheetTop(esc(x("Escribir un insight","Write an insight")),esc(x("«[Quiénes] quieren X, pero hacen Y, porque Z», con su evidencia.","'[Who] want X, but do Y, because Z', with its evidence.")))+`<div class="stack l">
+ ${insF("who",x("Quiénes y en qué situación","Who, in which situation"),x("Las personas que pagan servicios desde el celular","People paying bills from their phone"))}
+ ${insF("x",x("Quieren…","Want…"),x("terminar en menos de un minuto","to finish in under a minute"))}
+ ${insF("y",x("Pero hacen…","But do…"),x("abren el correo para copiar el número de referencia","open their email to copy the reference number"))}
+ ${insF("z",x("Porque…","Because…"),x("la app no guarda la referencia del último pago","the app doesn't save the last payment's reference"),INS.unc?"disabled":"")}
+ <label class="row nw small" style="gap:8px"><input type="checkbox" data-ins="unc" ${INS.unc?"checked":""}> ${esc(x("Aún no está claro el porqué","The why isn't clear yet"))}</label>
+ ${INS.unc?insF("q",x("Pregunta que lo resolvería","Question that would answer it"),x("¿Qué buscan en el correo además del número?","What else do they look for in the email?")):""}
+ <div class="row nw" style="gap:10px">${insF("n","n",x("Ej. 6","E.g. 6"),'type="number" min="0" max="999" inputmode="numeric"')}${insF("N","N",x("Ej. 9","E.g. 9"),'type="number" min="1" max="999" inputmode="numeric"')}</div>
+ ${insF("cita",x("Cita textual","Verbatim quote"),x("Siempre tengo que buscar el correo para copiar la referencia","I always have to dig up the email to copy the reference"))}
+ ${insF("pid",x("ID del participante","Participant ID"),"P4")}
+ <div class="q"><b class="small">${esc(x("Confianza","Confidence"))}</b><div class="row" role="group">${[["a",x("Alta","High")],["m",x("Media","Medium")],["b",x("Baja","Low")]].map(([k,l])=>`<button class="chip" data-act="inscf" data-v="${k}" aria-pressed="${INS.conf===k}">${esc(l)}</button>`).join("")}</div></div>
+ ${insF("why",x("¿Por qué esa confianza?","Why that confidence?"),x("6 de 9 y coincide con analytics","6 of 9, and matches analytics"))}
+ <div id="ins-out">${insOut()}</div>
+ <div class="row"><button class="btn pri" data-act="inscopy">${ic("doc",16)} ${esc(x("Copiar insight","Copy insight"))}</button><button class="btn" data-act="insreset">${esc(x("Escribir otro","Write another"))}</button><button class="btn" data-act="kit" data-v="ins">${esc(x("Ficha: insights","Sheet: insights"))}</button></div></div>`,x("Escribir un insight","Write an insight"))}
+
+function openTool(t){if(t==="lq")openLQ();else if(t==="sev")openSev();else if(t==="ins")openIns()}
+
+/* ---- acciones ---- */
+const KIT_ACTS={
+ kit:b=>{if(kitById(b.dataset.v))openKit(b.dataset.v)},
+ kalall:()=>{KAL_ALL=!KAL_ALL;keepScroll(render);const b=$('[data-act="kalall"]');if(b)b.focus({preventScroll:true})},
+ ktool:b=>openTool(b.dataset.v),
+ kcopy:b=>{const k=kitById(b.dataset.v);if(k){S.ck.tpl=1;save();copy(kitMD(k),x("Plantilla copiada","Template copied"))}},
+ kdl:b=>{const k=kitById(b.dataset.v);if(k)download(`${k.id}-research-compass.md`,kitMD(k),"text/markdown")},
+ kdlall:()=>download("kit-research-compass.md",kitAllMD(),"text/markdown"),
+ amty:b=>{if(AMT[b.dataset.v]){AMF.ty=b.dataset.v;const t=$("#am-t"),e=$("#am-ev"),tv=t?t.value:"",ev=e?e.value:"";keepScroll(render);const t2=$("#am-t"),e2=$("#am-ev");if(t2)t2.value=tv;if(e2)e2.value=ev;const f=$(`[data-act="amty"][data-v="${b.dataset.v}"]`);if(f)f.focus({preventScroll:true})}},
+ amimpf:b=>{if(["a","b"].includes(b.dataset.v)){AMF.imp=b.dataset.v;$$('[data-act="amimpf"]').forEach(z=>z.setAttribute("aria-pressed",z.dataset.v===AMF.imp))}},
+ amimp:b=>{const it=S.am.it[+b.dataset.v];if(it){it.imp=it.imp==="a"?"b":"a";save();keepScroll(render)}},
+ amdel:b=>{const i=+b.dataset.v;if(S.am.it[i]){S.am.it.splice(i,1);save();keepScroll(render);toast(x("Supuesto borrado","Assumption deleted"))}},
+ amex:()=>{S.am.it=AMEX.map(e=>({t:ftx(e.t),ty:e.ty,imp:e.imp,ev:ftx(e.ev)}));if(!S.am.dec)S.am.dec=x("Lanzar el registro solo con celular en enero","Launch phone-only sign-up in January");save();keepScroll(render)},
+ amclear:b=>armed(b,()=>{S.am={dec:"",it:[]};save();render()}),
+ amcopy:()=>copy(amMD(),x("Mapa copiado","Map copied")),
+ amdl:()=>download("mapa-de-supuestos.md",amMD(),"text/markdown"),
+ lqcopy:()=>{const v=LQV.trim();if(v)copy(lqReport(v),x("Reporte copiado","Report copied"));else toast(x("Primero pega tus preguntas","Paste your questions first"))},
+ sevpick:b=>{const k=b.dataset.k,v=b.dataset.v;if(!SEVO[k]||!SEVO[k][1].some(o=>o[0]===v))return;SEV[k]=v;$$(`[data-act="sevpick"][data-k="${k}"]`).forEach(z=>z.setAttribute("aria-pressed",z.dataset.v===v));const o=$("#sev-out");if(o)o.innerHTML=sevOut()},
+ sevcopy:()=>{const s=sevScore();if(s==null){toast(x("Completa la calificación","Finish the rating"));return}const lab=k=>{const o=SEVO[k][1].find(z=>z[0]===SEV[k]);return o?ftx(o[1]):"—"};copy(`${x("Severidad propuesta","Proposed severity")}: ${s} · ${ftx(SEVL[s])}\n${x("Impacto","Impact")}: ${lab("i")} · ${x("Frecuencia","Frequency")}: ${lab("f")} · ${x("Persistencia","Persistence")}: ${lab("p")}`,x("Copiado","Copied"))},
+ sevreset:()=>{SEV={f:"",i:"",p:""};const b=$("#sevb");if(b)b.innerHTML=sevBody();const o=$("#sev-out");if(o)o.innerHTML=sevOut()},
+ inscf:b=>{INS.conf=INS.conf===b.dataset.v?"":b.dataset.v;$$('[data-act="inscf"]').forEach(z=>z.setAttribute("aria-pressed",z.dataset.v===INS.conf));const o=$("#ins-out");if(o)o.innerHTML=insOut()},
+ inscopy:()=>{S.ck.insight=1;save();copy(insText(),x("Insight copiado","Insight copied"))},
+ insreset:()=>{INS={who:"",x:"",y:"",z:"",unc:false,q:"",n:"",N:"",cita:"",pid:"",conf:"",why:""};openIns()}
+};
+let LQT=null;
+document.addEventListener("input",e=>{const t=e.target;if(e.isComposing)return;
+ if(t.id==="lq-in"){LQV=cut(t.value,6000);clearTimeout(LQT);LQT=setTimeout(()=>{const o=$("#lq-out");if(o)o.innerHTML=lqOut(LQV)},220);return}
+ if(t.dataset&&t.dataset.ins){const k=t.dataset.ins;if(!Object.hasOwn(INS,k))return;
+  if(k==="unc"){INS.unc=t.checked;const st=$("#layer .sheet"),sc=st?st.scrollTop:0;openIns();const s2=$("#layer .sheet");if(s2)s2.scrollTop=sc;const c=$('[data-ins="unc"]');if(c)c.focus({preventScroll:true});return}
+  INS[k]=k==="n"||k==="N"?String(Math.max(0,Math.min(999,Math.round(+t.value||0))||"")).replace(/^0$/,""):cut(t.value,k==="cita"?300:160);const o=$("#ins-out");if(o)o.innerHTML=insOut();return}
+ if(t.id==="am-dec"){S.am.dec=cut(t.value,200);save();return}
+ if(t.dataset&&t.dataset.amev!=null){const it=S.am.it[+t.dataset.amev];if(it){it.ev=cut(t.value,120);save()}return}
+});
+document.addEventListener("change",e=>{const t=e.target;if(t.dataset&&t.dataset.amev!=null)keepScroll(render)});
+document.addEventListener("submit",e=>{const f=e.target;if(f.id!=="amf")return;e.preventDefault();e.stopImmediatePropagation();
+ const ta=$("#am-t"),ev=$("#am-ev"),t=cut((ta&&ta.value||"").replace(/\s+/g," ").trim(),200);
+ if(t.length<6){toast(x("Escribe la creencia completa","Write the full belief"));if(ta)ta.focus();return}
+ if(S.am.it.length>=40){toast(x("Máximo 40 supuestos: prioriza","40 assumptions max: prioritise"));return}
+ S.am.it.push({t,ty:AMF.ty,imp:AMF.imp,ev:cut((ev&&ev.value||"").trim(),120)});save();keepScroll(render);
+ const n=$("#am-t");if(n)n.focus({preventScroll:true});toast(x("Supuesto agregado","Assumption added"))},true);
+
 /* ===== 08 · eventos y arranque ===== */
 function setPath(path,v){const k=path.split(".");if(k.some(s=>!SAFEK.test(s)))return;let o=S;for(let i=0;i<k.length-1;i++){if(typeof o[k[i]]!=="object"||o[k[i]]===null)o[k[i]]={};o=o[k[i]]}o[k[k.length-1]]=v}
 function keep(sel,fn){const el=document.querySelector(sel);const pos=el&&el.selectionStart;fn();const n=document.querySelector(sel);if(n){n.focus();try{if(pos!=null)n.setSelectionRange(pos,pos)}catch(e){}}}
@@ -1872,6 +2121,7 @@ const A={
 };
 function keepScroll(fn){const y=window.scrollY;fn();window.scrollTo(0,y)}
 function focusSel(b){if(b.tagName!=="BUTTON")return null;let s=`[data-act="${CSS.escape(b.dataset.act)}"]`;for(const k of ["k","v","q","g"])if(b.dataset[k]!=null)s+=`[data-${k}="${CSS.escape(b.dataset[k])}"]`;return s}
+Object.assign(A,KIT_ACTS);
 document.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(!b||!Object.hasOwn(A,b.dataset.act))return;if(b.tagName==="BUTTON"||b.tagName==="rect")e.preventDefault();const sel=focusSel(b);
  try{A[b.dataset.act](b,e)}catch(err){console.error(err);toast(x("Algo falló; intenta de nuevo","Something failed; try again"))}
  if(sel)requestAnimationFrame(()=>{const a=document.activeElement;if(!a||a===document.body||!document.contains(b)){const n=document.querySelector(sel);if(n&&!a?.closest?.("#layer .sheet,#onb"))n.focus({preventScroll:true})}})});
