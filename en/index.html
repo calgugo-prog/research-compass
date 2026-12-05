@@ -64,6 +64,11 @@ button,input,select,textarea{font:inherit;color:inherit}
 .lang{display:flex;background:var(--surf);border-radius:999px;padding:3px;flex:none}
 .lang button{border:0;background:none;min-width:40px;height:38px;border-radius:999px;font-weight:600;font-size:14px;cursor:pointer;color:var(--mute)}
 .lang button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+/* selector de idioma: globo + nombre nativo (sin banderas) */
+.lang{align-items:center}.lang .lgl{display:grid;place-items:center;width:28px;color:var(--mute);flex:none}
+.lang .lf{display:none}
+@media(min-width:760px){.lang .ls{display:none}.lang .lf{display:inline}.lang button{padding:0 12px}}
+@media(max-width:380px){.lang .lgl{width:22px}}
 .av{width:44px;height:44px;border-radius:50%;background:var(--sun);color:#000;display:grid;place-items:center;font-weight:700;font-family:"Inter Tight",Inter,system-ui,sans-serif;text-decoration:none;flex:none}
 .main{max-width:1200px;margin:0 auto;padding:8px max(16px,4vw) 32px;display:grid;gap:20px}
 .nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:30;width:min(560px,calc(100% - 24px));background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:28px;box-shadow:0 10px 30px rgb(0 0 0/.14);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:6px}
