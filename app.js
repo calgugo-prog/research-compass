@@ -280,7 +280,7 @@ function getAppHTML(t){
 function openGetApp(t){openSheet(getAppHTML(t),x("Llévala contigo","Take it with you"),"hi");const s=$('#layer [data-act="getapp"][aria-selected="true"]');if(s)s.focus({preventScroll:true})}
 /* ---- iconos ---- */
 const P={
- grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',eye:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',game:'<rect x="2" y="6" width="20" height="12" rx="6"/><path d="M7 10v4M5 12h4"/><path d="M15.5 11h.01M18 13.5h.01" stroke-width="2.6"/>',ab:'<rect x="3" y="4" width="7.5" height="16" rx="2"/><rect x="13.5" y="4" width="7.5" height="16" rx="2"/><path d="M5.5 15l1.25-5 1.25 5M6 13.5h1.5M16 10h1.6a1.2 1.2 0 0 1 0 2.4H16zm0 2.4h1.9a1.3 1.3 0 0 1 0 2.6H16z"/>',image:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+ grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',eye:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',game:'<rect x="2" y="6" width="20" height="12" rx="6"/><path d="M7 10v4M5 12h4"/><path d="M15.5 11h.01M18 13.5h.01" stroke-width="2.6"/>',ab:'<path d="M12 3v17"/><path d="M8 21h8"/><path d="M3 7h3c2 0 4-1.2 6-2 2 .8 4 2 6 2h3"/><path d="M2.5 15.5 5.5 8l3 7.5c-.8.6-1.9 1-3 1s-2.2-.4-3-1Z"/><path d="M15.5 15.5l3-7.5 3 7.5c-.8.6-1.9 1-3 1s-2.2-.4-3-1Z"/>',image:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
 research:'<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
 survey:'<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/>',
 analysis:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
@@ -2682,4 +2682,17 @@ function open(){if(document.getElementById("cpa-ov"))return;last=document.active
  document.addEventListener("keydown",key,true);var f=o.querySelector(".cpa-a");if(f)f.focus()}
 document.addEventListener("click",function(e){var t=e.target.closest&&e.target.closest('a[href="#apps"],[data-cpa]');if(!t)return;e.preventDefault();e.stopPropagation();open()},true);
 window.addEventListener("hashchange",function(){if(location.hash==="#apps"){history.replaceState(null,"",location.pathname+location.search+"#inicio");open()}});
+
+/* botón fijo en la barra superior */
+var ICON='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2.2" fill="#E5484D"/><rect x="13" y="3" width="8" height="8" rx="2.2" fill="#F5C518"/><rect x="3" y="13" width="8" height="8" rx="2.2" fill="#3E7BFA"/><rect x="13" y="13" width="8" height="8" rx="2.2" fill="#22C55E"/></svg>';
+var BCSS=".cpa-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:44px;min-width:44px;padding:0 14px 0 12px;border-radius:999px;border:1.5px solid var(--line,rgba(0,0,0,.12));background:var(--surf,rgba(0,0,0,.04));color:var(--ink,#111);font:inherit;font-weight:700;font-size:14.5px;cursor:pointer;flex:none;white-space:nowrap}"
++".cpa-btn:hover,.cpa-btn:focus-visible{border-color:currentColor}.cpa-btn svg{flex:none}"
++"@media(max-width:700px){.cpa-btn{padding:0;width:44px}.cpa-btn span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}"
++"@media(max-width:430px){#top{gap:4px!important}#top .brand{flex:none}#top .cpa-btn{width:38px;height:38px;min-width:38px}#top .lang .lgl{display:none}}";
+function ensureBtn(){var top=document.getElementById("top");if(!top||top.querySelector(".cpa-btn"))return;
+ if(!document.getElementById("cpa-bcss")){var st=document.createElement("style");st.id="cpa-bcss";st.textContent=BCSS;document.head.appendChild(st)}
+ var b=document.createElement("button");b.type="button";b.className="cpa-btn";b.setAttribute("data-cpa","1");b.setAttribute("aria-label",T("Apps Compass: ir a las otras apps","Compass apps: go to the other apps"));b.title=T("Apps Compass","Compass apps");b.innerHTML=ICON+"<span>Apps</span>";
+ var s=top.querySelector('[data-act="search"]')||top.querySelector(".lang");if(s)top.insertBefore(b,s);else top.appendChild(b)}
+function watch(){var top=document.getElementById("top");if(!top){setTimeout(watch,200);return}ensureBtn();try{new MutationObserver(ensureBtn).observe(top,{childList:true})}catch(e){}}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",watch);else watch();
 })();
