@@ -506,7 +506,11 @@ details.edu>summary>span:first-child{width:36px;height:36px;border-radius:12px;b
 .uxmast{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}.uxmast>div{display:grid;gap:4px}
 .uxbadges{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.uxb{display:grid;gap:4px;justify-items:center;text-align:center;padding:14px 10px;border-radius:18px;background:var(--surf);opacity:.5;filter:grayscale(1)}.uxb>span:first-child{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--card)}.uxb.on{opacity:1;filter:none;background:var(--sunf)}.uxb.on>span:first-child{background:#FFC629;color:#141414}
 
-.paths{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))!important}.pi-eval{background:#E5383B;color:#fff}
+.paths{grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr))!important}
+@media(min-width:720px){.paths .pathc{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 1fr;align-items:start;gap:16px 10px;padding:20px 20px 22px;min-height:0}.paths .pathc .pi{grid-column:1;grid-row:1}.paths .pathc>svg:last-child{grid-column:2;grid-row:1;align-self:center}.paths .pathc .pt{grid-column:1/-1;grid-row:2;gap:6px}.paths .pathc .pt b{font-size:20px;text-wrap:balance}.paths .pathc .pt span{font-size:14.5px;line-height:1.45}}
+@media(prefers-reduced-motion:no-preference){.rcduck{transform-box:fill-box;transform-origin:50% 100%;animation:rcd 4.2s ease-in-out infinite}}
+.paths.p2{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))!important}@media(min-width:720px){.paths.p2 .pathc{grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto;align-items:center;gap:14px;padding:16px 18px}.paths.p2 .pathc .pi,.paths.p2 .pathc>svg:last-child,.paths.p2 .pathc .pt{grid-column:auto;grid-row:auto}.paths.p2 .pathc .pt b{font-size:18px}}
+@keyframes rcd{0%,100%{transform:translateY(0) rotate(0)}35%{transform:translateY(-6px) rotate(-1.6deg)}70%{transform:translateY(-2px) rotate(1deg)}}.pi-eval{background:#E5383B;color:#fff}
 .uxsteps li a{display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none}.uxsteps li.now{background:var(--ink);color:var(--bg)}.uxsteps li.now span{background:#FFC629;color:#141414}
 .uxguide h2{font-size:24px}.uxguide .row .btn{background:#fff;color:#141414;border-color:transparent}.uxguide .row .btn.ow{background:transparent;color:inherit;border-color:rgb(255 255 255/.6)}
 #ux-s1,#ux-s2,#ux-s3{scroll-margin-top:90px}

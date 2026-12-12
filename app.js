@@ -334,7 +334,7 @@ function duck(sel,interactive){
 </defs>
 ${reg.map(r=>`<g class="${sel===r[0]?"on":""}"><rect class="bgr" x="${r[1]+3}" y="22" width="${r[2]-6}" height="278" rx="22"/></g>`).join("")}
 <ellipse cx="214" cy="286" rx="172" ry="12" fill="url(#${i}s)"/>
-<g clip-path="url(#${i}antes)">
+<g class="rcduck"><g clip-path="url(#${i}antes)">
  <path d="${D.body}" fill="var(--bg)" stroke="var(--mute)" stroke-width="2.5" stroke-dasharray="7 7" stroke-linecap="round"/>
  <path d="M30,92 C60,140 90,150 130,150" fill="none" stroke="var(--mute)" stroke-width="1" opacity=".5"/>
  <circle cx="96" cy="210" r="46" fill="none" stroke="var(--mute)" stroke-width="1" stroke-dasharray="2 5" opacity=".6"/>
@@ -355,7 +355,7 @@ ${reg.map(r=>`<g class="${sel===r[0]?"on":""}"><rect class="bgr" x="${r[1]+3}" y
  <ellipse cx="312" cy="86" rx="9" ry="11.5" fill="#111"/><circle cx="315" cy="81" r="3.2" fill="#fff"/>
  <ellipse cx="264" cy="62" rx="22" ry="11" transform="rotate(-28 264 62)" fill="#fff" opacity=".7" filter="url(#${i}f)"/>
  <ellipse cx="300" cy="196" rx="34" ry="9" transform="rotate(-12 300 196)" fill="#fff" opacity=".35" filter="url(#${i}f)"/>
-</g>
+</g></g>
 <path d="M135,40 V290 M230,40 V290" stroke="var(--line)" stroke-width="1.5" stroke-dasharray="3 6"/>
 ${interactive?reg.map(r=>`<rect class="hit" data-act="stage" data-v="${r[0]}" x="${r[1]}" y="18" width="${r[2]}" height="286" fill="transparent"><title>${esc(L(RC.STAGES[r[0]].n))}</title></rect>`).join(""):""}
 </svg>`}
@@ -736,7 +736,8 @@ function pathPicker(where){
  const o=[["need","case",["Necesito una investigación","I need research done"],["Tengo un reto de negocio y quiero respuestas con evidencia.","I have a business challenge and want evidence-based answers."]],
   ["do","research",["Quiero hacer una investigación","I want to run research"],["Planea, ejecuta y analiza tu research paso a paso.","Plan, run and analyze your research step by step."]],
   ["eval","eye",["Quiero evaluar un diseño","I want to evaluate a design"],["Audita una pantalla, compara ideas A/B o practica jugando.","Audit a screen, compare A/B ideas or practice by playing."]]];
- return `<div class="paths" role="group" aria-label="${esc(x("¿Qué te trae por aquí?","What brings you here?"))}">${o.map(p=>`<button class="pathc${S.prof.path===p[0]?" on":""}" data-act="path" data-v="${p[0]}" data-w="${where}" aria-pressed="${S.prof.path===p[0]}"><span class="pi pi-${p[0]}">${ic(p[1],24)}</span><span class="pt"><b>${esc(L(p[2]))}</b><span>${esc(L(p[3]))}</span></span>${ic("arrow",20)}</button>`).join("")}</div>`;
+ const L2=where==="onb"?o.slice(0,2):o;
+ return `<div class="paths${where==="onb"?" p2":""}" role="group" aria-label="${esc(x("¿Qué te trae por aquí?","What brings you here?"))}">${L2.map(p=>`<button class="pathc${S.prof.path===p[0]?" on":""}" data-act="path" data-v="${p[0]}" data-w="${where}" aria-pressed="${S.prof.path===p[0]}"><span class="pi pi-${p[0]}">${ic(p[1],24)}</span><span class="pt"><b>${esc(L(p[2]))}</b><span>${esc(L(p[3]))}</span></span>${ic("arrow",20)}</button>`).join("")}</div>`;
 }
 function choosePath(v,where){
  if(v==="eval"){if(!S.prof.path)S.prof.path="do";save();if(where==="onb")obDone();if(location.hash==="#evaluar")render();else location.hash="evaluar";return}
