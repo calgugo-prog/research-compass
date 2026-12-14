@@ -2158,7 +2158,7 @@ function umSend(f){if(!umOn())return;if(window.umami&&typeof window.umami.track=
 function track(ev,p){const safe={};if(p)for(const[k,v]of Object.entries(p)){if(/^[a-z]{1,12}$/.test(k)&&(typeof v==="number"||/^[a-z0-9_-]{1,24}$/i.test(String(v))))safe[k]=v}
  umSend(()=>window.umami.track(ev,Object.assign({lang:S.lang,v:RC.VERSION},safe)))}
 let ANLAST="";
-function trackView(r){if(r===ANLAST)return;ANLAST=r;umSend(()=>window.umami.track(p=>Object.assign({},p,{url:"/"+(r&&r!=="inicio"&&!r.startsWith("sondeo-")?r:r&&r.startsWith("sondeo-")?"sondeo":""),title:"Research Compass"})))}
+function trackView(r){if(r===ANLAST)return;ANLAST=r;umSend(()=>window.umami.track(p=>Object.assign({},p,{url:location.pathname.replace(/index\.html$/,"").replace(/\/?$/,"/")+(r&&r!=="inicio"&&!r.startsWith("sondeo-")?r:r&&r.startsWith("sondeo-")?"sondeo":""),title:"Research Compass"})))}
 const ANACT={path:b=>["inicio_camino",{camino:b.dataset.v}],obdone:()=>["inicio_saltar"],offer:()=>["oferta_abierta",{origen:"boton"}],ofgo:()=>["oferta_acepta"],
  method:b=>["metodo_abierto",{id:b.dataset.v}],kit:b=>["kit_ficha",{id:b.dataset.v}],kcopy:b=>["plantilla_copiada",{id:b.dataset.v}],kdl:b=>["plantilla_descargada",{id:b.dataset.v}],kdlall:()=>["plantillas_todas"],
  ktool:b=>["herramienta",{t:b.dataset.v}],needsel:b=>["reto_elegido",{id:b.dataset.v}],pnew:()=>["sondeo_creado"],getapp:()=>["descarga_abierta"],pwainstall:()=>["app_instalar"],dloff:()=>["zip_descargado"],
