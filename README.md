@@ -32,4 +32,6 @@ Pick your product's stage, answer 3 questions and get qualitative and quantitati
 
 Creada por / Created by **Carlos Gutiérrez** · UX Research Lead · [LinkedIn](https://www.linkedin.com/in/calgugo/)
 
+**Contacto / Contact:** meridianom24@gmail.com · [Compass by Meridiano 24](https://calgugo-prog.github.io/meridiano24/)
+
 © 2026 Carlos Gutiérrez. Todos los derechos reservados. / All rights reserved.
